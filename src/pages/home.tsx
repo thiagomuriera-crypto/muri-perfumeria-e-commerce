@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo } from '../components/ui.tsx'
 import { IS_DEMO, IS_PREVIEW } from '../lib/api.ts'
-import { unitPrice } from '../lib/pricing.ts'
+import { tierFor, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { Product } from '../lib/types.ts'
 import { asset, buyable, money, plural, safeUrl } from '../lib/util.ts'
@@ -29,14 +29,20 @@ function Hero() {
 const PERKS = [['seal', 'Perfumes originales', 'Árabes y de diseñador'], ['layers', 'Mayorista desde 3 unidades', 'Combinás modelos y marcas'], ['truck', 'Envíos a todo el país', 'O retiro en Zona Sur'], ['years', 'Más de 2 años de trayectoria', 'Atención personal']]
 
 function Simulator({ list }: { list: Product[] }) {
-  const { content: { home }, add, setCartOpen } = useStore(), [u, setU] = useState(3), pick = list.slice(0, u), tier = u >= 6 ? 3 : u >= 3 ? 2 : 1
+  const { content: { home }, add, setCartOpen } = useStore(), [on, setOn] = useState(() => list.slice(0, 3).map(p => p.slug)), pick = list.filter(p => on.includes(p.slug)), u = pick.length, tier = tierFor(u)
   const retail = pick.reduce((s, p) => s + p.price_retail!, 0), total = pick.reduce((s, p) => s + unitPrice(p, tier)!, 0)
-  return <section className="wine sim" id="mayorista"><div className="wrap"><div className="sim-text"><h2>{home.wholesale_title}</h2><p>{home.wholesale_text}</p><TierArc units={u} note={false} />
-      <div className="row"><Qty value={u} onChange={n => setU(Math.max(1, Math.min(list.length, n || 1)))} max={list.length} label="perfumes en el ejemplo" /><span>Probá con distintas cantidades</span></div></div>
-    <div className="sim-box"><ul>{list.map((p, k) => <li key={p.slug} className={k < u ? 'on' : ''}><button onClick={() => setU(k + 1)} aria-label={`Ejemplo con ${plural(k + 1)}`}><img src={asset(photo(p))} alt="" loading="lazy" width={160} height={192} /></button><span>{p.name}</span><b>{k < u ? <Money v={unitPrice(p, tier)!} /> : money(p.price_retail!)}</b></li>)}</ul>
-      <dl><div><dt>Precio minorista</dt><dd className={total < retail ? 'cut' : ''}><Money v={retail} /></dd></div><div><dt>Ahorrás</dt><dd><Money v={retail - total} /></dd></div><div className="big"><dt>Pagás por {plural(u)}</dt><dd><Money v={total} /></dd></div></dl>
-      <button className="btn cream wide" onClick={() => { pick.forEach(p => add(p)); setCartOpen(true) }}>Agregar esta combinación</button></div></div></section>
+  const toggle = (slug: string) => setOn(v => v.includes(slug) ? v.length > 1 ? v.filter(x => x !== slug) : v : [...v, slug])
+  // El selector de cantidad suma el próximo perfume libre o saca el último elegido.
+  const setU = (n: number) => { const k = Math.max(1, Math.min(list.length, n || 1)); setOn(v => k <= v.length ? v.slice(0, k) : [...v, ...list.map(p => p.slug).filter(x => !v.includes(x)).slice(0, k - v.length)]) }
+  return <section className="wine sim" id="mayorista"><div className="wrap"><div className="sim-text"><h2>{home.wholesale_title}</h2><p>{home.wholesale_text}</p><TierArc units={u} /></div>
+    <div className="sim-box"><div className="sim-head"><p><b>Probalo acá</b>Tocá los perfumes para sumarlos o sacarlos.</p><Qty value={u} onChange={setU} max={list.length} label="perfumes en el ejemplo" /></div>
+      <ul>{list.map(p => { const y = on.includes(p.slug); return <li key={p.slug}><button aria-pressed={y} onClick={() => toggle(p.slug)}><span className="sim-pic"><img src={asset(photo(p))} alt="" loading="lazy" width={160} height={192} /><Icon n={y ? 'check' : 'plus'} /></span><span>{p.name}</span><b>{y ? <Money v={unitPrice(p, tier)!} /> : money(p.price_retail!)}</b></button></li> })}</ul>
+      <dl aria-live="polite"><div><dt>Precio minorista</dt><dd className={total < retail ? 'cut' : ''}><Money v={retail} /></dd></div><div className={total < retail ? 'save' : ''}><dt>Ahorrás</dt><dd><Money v={retail - total} /></dd></div><div className="big"><dt>Pagás por {plural(u)}</dt><dd><Money v={total} /></dd></div></dl>
+      <button className="btn wide" onClick={() => { pick.forEach(p => add(p)); setCartOpen(true) }}>{u === 1 ? 'Agregar este perfume' : `Agregar estos ${u} perfumes`}</button>
+      {IS_DEMO && <p className="sim-note">Fotos ilustrativas. Los precios desde 6 unidades son provisorios.</p>}</div></div></section>
 }
+const STEPS = [['Elegí tus perfumes', 'Combiná marcas y modelos como quieras.'], ['El precio baja solo', 'Con 3 pasás a mayorista. Con 6, a nuestro mejor precio.'], ['Envianos el pedido', 'Se arma un mensaje de WhatsApp con todo el detalle.'], ['Coordinamos pago y entrega', 'Verificamos la disponibilidad y te confirmamos la venta.']]
+const HowTo = () => <section className="how" id="como-comprar"><div className="wrap"><h2>Cómo comprar</h2><ol>{STEPS.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol><Link className="btn" to="/catalogo">Armá tu pedido</Link></div></section>
 const ASK: [string, string[]][] = [['Es para', ['mí', 'un regalo', 'revender']], ['Lo usaría', ['todos los días', 'de noche', 'en una ocasión especial']], ['Me gustan los perfumes', ['dulces', 'frescos', 'intensos', 'florales', 'no sé todavía']]]
 function Advice() {
   const { content: { home } } = useStore(), [s, set] = useState<string[]>(['mí', 'todos los días', 'dulces'])
@@ -62,6 +68,7 @@ export function Home() {
     {best.length > 0 && <section className="wrap sec" id="mas-elegidos"><div className="head"><h2>Los más elegidos{IS_DEMO && <small>Selección provisoria</small>}</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div>
       <Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}<Link className="rail-end" to="/catalogo"><Star /><b>Ver todo el catálogo</b>{plural(products.length)}</Link></Rail></section>}
     {sim.length >= 6 && <Simulator list={sim} />}
+    <HowTo />
     {hot && <section className="wrap sec fresh" id="novedades"><div className="head"><h2>Recién llegados</h2><Link to="/catalogo?ver=nuevos">Ver novedades</Link></div><div className="fresh-grid"><Link to={`/producto/${hot.slug}`} className="fresh-hot"><Photo p={hot} /><div><p>{hot.brand}</p><h3>{hot.name}</h3>{hot.description && <p>{hot.description}</p>}<b>{hot.price_retail ? money(unitPrice(hot, 1)!) : 'Consultar precio'}</b></div></Link>
       <ul>{rest.slice(0, 5).map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}><span className="thumb"><Photo p={p} /></span><span><small>{p.brand}</small><b>{p.name}</b></span><em>{p.price_retail ? money(unitPrice(p, 1)!) : 'Consultar'}</em></Link></li>)}</ul></div></section>}
     <Advice />
