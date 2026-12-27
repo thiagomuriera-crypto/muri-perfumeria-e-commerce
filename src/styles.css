@@ -85,3 +85,8 @@ dialog{border:0;padding:0;color:inherit}.drawer{position:fixed;inset:0;margin:0 
 .cart-scroll,.order-form fieldset label,.chip{position:relative}.order-form [type=radio],.chip input{pointer-events:none}
 .lines .unit s{margin-left:8px}
 @media(max-width:760px) and (prefers-reduced-motion:reduce){.topbar span{grid-area:auto}}
+.toasts[popover]{inset:104px auto auto 50%;margin:0;border:0;padding:4px;background:none;overflow:visible;color:inherit}.toasts[popover]:not(:popover-open){display:none}
+.line-foot .qty{flex:none;width:118px}.lines .unit{white-space:nowrap}.done>.star{height:56px}
+@media(max-width:760px){.topbar div{gap:0}.toasts[popover]{top:76px}.lines li{gap:12px}.lines .unit s{margin-left:6px}.sort{font-size:0;gap:0}.sort select{font-size:16px}.cat img{object-position:50% 100%}.cat span{bottom:18px}.fresh-hot{border-bottom-right-radius:70px}.fresh-hot div{padding:14px}.fresh-hot h3{font-size:22px;overflow-wrap:anywhere}}
+.arc-note strong{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;margin-bottom:2px;animation:up .4s}.arc-note .star{width:15px;color:var(--dorado);animation:burst .8s}.arc-note strong+p{font-weight:600;font-size:15px}
+.arc-note .star path{fill:currentColor}@media(max-width:760px){.arc-note strong{font-size:15.5px}}

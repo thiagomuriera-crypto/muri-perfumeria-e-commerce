@@ -83,12 +83,15 @@ function Footer() {
 }
 
 export function Layout() {
-  const { sum, toasts, content, cartOpen, setCartOpen } = useStore(), loc = useLocation()
+  const { sum, toasts: all, content, cartOpen, setCartOpen } = useStore(), loc = useLocation(), toasts = cartOpen ? all.filter(t => !t.big) : all // en el carrito, el logro se muestra en el arco
+  // Como popover, el aviso queda por encima del carrito abierto.
+  const pop = useRef<HTMLDivElement>(null)
+  useEffect(() => { const e = pop.current; if (!e?.showPopover) return; if (e.matches(':popover-open')) e.hidePopover(); if (toasts.length) e.showPopover() }, [all, cartOpen])
   useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key])
   return <><a className="skip" href="#contenido">Ir al contenido</a>
     {IS_DEMO && <div className="demo"><b>Primera versión para revisar.</b> Catálogo y precios de tu Excel. Son provisorios: las fotos, el precio desde 6 unidades y qué perfumes figuran como nuevos o más vendidos.</div>}
     <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />
-    <div className="toasts" role="status">{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
+    <div className="toasts" role="status" popover="manual" ref={pop}>{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
     {sum.units > 0 && !cartOpen && <button className="pill" onClick={() => setCartOpen(true)}><span className="pips" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < sum.units ? 'on' : ''} />)}</span><span>{sum.savings > 0 ? <>Estás ahorrando <Money v={sum.savings} /></> : nextStep(sum.units)}</span></button>}
     <a className="wa-float" href={waLink(content.settings.whatsapp, 'Hola, MURI. Quiero hacer una consulta.')} target="_blank" rel="noopener noreferrer" aria-label="Escribinos por WhatsApp"><WaIcon /></a></>
 }

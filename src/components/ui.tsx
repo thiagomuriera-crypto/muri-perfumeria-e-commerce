@@ -75,7 +75,7 @@ export function TierArc({ units, note = true }: { units: number; note?: boolean 
       {[50, 100].map((x, i) => <circle key={x} r="5" className={t >= i + 2 ? 'dot on' : 'dot'} style={{ offsetPath: `path("${ARC}")`, offsetDistance: x + '%' }} />)}
       <path className="arc-star" d="M0-15Q1-1 15 0Q1 1 0 15Q-1 1-15 0Q-1-1 0-15Z" style={{ offsetPath: `path("${ARC}")`, offsetDistance: f + '%', offsetRotate: '0deg' }} /></svg>
     <div className="arc-legend">{TIERS.map(x => <span key={x.tier} className={t === x.tier && units ? 'on' : ''}><b>{x.tier === 1 ? '1 a 2' : x.tier === 2 ? '3 a 5' : '6 o más'}</b>{x.name}</span>)}</div>
-    {note && <p className="arc-note" aria-live="polite">{nextStep(units)}</p>}</div>
+    {note && <div className="arc-note" aria-live="polite">{t === 2 && <strong key={t}><Star />¡Desbloqueaste el precio mayorista!</strong>}<p>{nextStep(units)}</p></div>}</div>
 }
 export function useDialog(open: boolean, close: () => void) {
   const ref = useRef<HTMLDialogElement>(null)

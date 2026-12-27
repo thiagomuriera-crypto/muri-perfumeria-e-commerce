@@ -23,7 +23,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => { reload().catch(() => setFailed(true)) }, [reload])
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(raw)) } catch { /* sin almacenamiento */ } }, [raw])
   useEffect(() => { const f = (e: StorageEvent) => { if (e.key === KEY) setRaw(read()) }; addEventListener('storage', f); return () => removeEventListener('storage', f) }, [])
-  const toast = useCallback((text: string, big?: boolean) => { const id = Math.random(); setToasts(t => [...t.slice(-1), { id, text, big }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), big ? 4200 : 2800) }, [])
+  const toast = useCallback((text: string, big?: boolean) => { const id = Math.random(); setToasts(t => [...t.filter(x => !(big && x.big)).slice(-1), { id, text, big }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), big ? 4200 : 2800) }, [])
   const map = useMemo(() => new Map(data?.products.map(p => [p.slug, p])), [data])
   const lines = useMemo(() => raw.flatMap(l => { const product = map.get(l.slug); if (!product || !buyable(product)) return []; return [{ product, qty: product.stock == null ? l.qty : Math.min(l.qty, product.stock) }] }), [raw, map])
   const sum = useMemo(() => totals(lines), [lines])
