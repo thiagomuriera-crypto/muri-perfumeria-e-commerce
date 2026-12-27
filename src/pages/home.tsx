@@ -8,18 +8,25 @@ import type { Product } from '../lib/types.ts'
 import { asset, buyable, money, plural, safeUrl } from '../lib/util.ts'
 import { useMeta } from './product.tsx'
 
+const SCALE = [['1 a 2', 'Minorista'], ['3 a 5', 'Mayorista'], ['6 o más', 'Mayorista avanzado']]
 function Hero() {
-  const { content: { banners } } = useStore(), box = useRef<HTMLDivElement>(null), [i, setI] = useState(0), [hold, setHold] = useState(false), n = banners.length
-  const go = (k: number) => { const b = box.current; b?.scrollTo({ left: ((k + n) % n) * b.clientWidth, behavior: 'smooth' }) }
-  useEffect(() => { if (hold || n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const t = setTimeout(() => { if (!document.hidden) go(i + 1) }, 7000); return () => clearTimeout(t) })
-  return <section className="hero" aria-roledescription="carrusel" aria-label="Destacados" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
-    <div className="slides" ref={box} onScroll={e => { const k = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); if (k !== i) setI(k) }}>{banners.map((b, k) => { const H = k ? 'h2' : 'h1'; return <div className={`slide ${b.dark ? 'dark' : ''} ${k === i ? 'on' : ''}`} key={k} role="group" aria-label={`${k + 1} de ${n}`} inert={k !== i}>
-      <picture><source media="(max-width: 760px)" srcSet={asset(b.image_mobile || b.image)} /><img src={asset(b.image)} alt="" width={2000} height={1000} fetchPriority={k ? 'low' : 'high'} loading={k ? 'lazy' : 'eager'} /></picture>
-      <div className="wrap"><div className="hero-text"><H>{b.title}</H><p>{b.text}</p><div className="row">{b.buttons.map((x, j) => <Link key={j} className={j ? 'btn line' : 'btn'} to={x.to}>{x.label}</Link>)}</div></div></div></div> })}</div>
-    {n > 1 && <div className={`hero-nav ${banners[i]?.dark ? 'dark' : ''}`}><button onClick={() => go(i - 1)} aria-label="Banner anterior"><Icon n="left" /></button>{banners.map((_, k) => <button key={k} className={k === i ? 'pip on' : 'pip'} onClick={() => go(k)} aria-label={`Ver banner ${k + 1}`} aria-current={k === i} />)}<button onClick={() => go(i + 1)} aria-label="Banner siguiente"><Icon n="right" /></button></div>}
+  const { content: { banners }, products } = useStore(), box = useRef<HTMLDivElement>(null), [i, setI] = useState(0), [hold, setHold] = useState(false), n = banners.length
+  const [play, setPlay] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches), fresh = products.filter(p => p.is_new).slice(0, 3), run = play && !hold && n > 1
+  const go = (k: number) => { const b = box.current; b?.scrollTo({ left: ((k + n) % n) * b.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, pick = (k: number) => { setPlay(false); go(k) }
+  // Solo avanza por su cuenta mientras el banner está a la vista; si la persona lo desliza o lo elige, deja de moverse.
+  useEffect(() => { if (!run) return; const t = setInterval(() => { const b = box.current; if (b && !document.hidden && b.getBoundingClientRect().bottom > 160) go(i + 1) }, 7000); return () => clearInterval(t) }, [run, i])
+  return <section className="hero" aria-roledescription="carrusel" aria-label="Destacados" onPointerEnter={e => { if (e.pointerType === 'mouse') setHold(true) }} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+    <div className="slides" ref={box} onTouchMove={() => setPlay(false)} onWheel={e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) setPlay(false) }} onScroll={e => { const k = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); if (k !== i) setI(k) }}>{banners.map((b, k) => { const H = k ? 'h2' : 'h1'; return <div className={`slide s${k % 3} ${b.dark ? 'dark' : ''} ${k === i ? 'on' : ''}`} key={k} role="group" aria-label={`${k + 1} de ${n}`} inert={k !== i}>
+      <picture><source media="(max-width: 1000px)" srcSet={asset(b.image_mobile || b.image)} /><img src={asset(b.image)} alt="" width={2400} height={1000} fetchPriority={k ? 'low' : 'high'} loading={k ? 'lazy' : 'eager'} /></picture>
+      <div className="wrap"><div className="hero-text"><H>{b.title}</H><p>{b.text}</p>
+        {b.extra === 'escala' && <ol className="hero-scale" aria-label="Precio según la cantidad total de perfumes">{SCALE.map(([q, t]) => <li key={q}><b>{q}</b>{t}</li>)}</ol>}
+        {b.extra === 'nuevos' && fresh.length > 0 && <ul className="hero-new" aria-label="Nuevos ingresos">{fresh.map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}>{p.name}</Link></li>)}</ul>}
+        <div className="row">{b.buttons.map((x, j) => <Link key={j} className={j ? 'btn line' : 'btn'} to={x.to}>{x.label}</Link>)}</div></div></div>
+      {b.image.startsWith('img/hero-') && <small className="hero-illus">Imagen ilustrativa provisoria</small>}</div> })}</div>
+    {n > 1 && <div className={`hero-nav ${banners[i]?.dark ? 'dark' : ''} ${run ? 'run' : ''}`}><button className="hero-arrow" onClick={() => pick(i - 1)} aria-label="Banner anterior"><Icon n="left" /></button>{banners.map((_, k) => <button key={k} className={k === i ? 'pip on' : 'pip'} onClick={() => pick(k)} aria-label={`Ver banner ${k + 1}`} aria-current={k === i} />)}<button className="hero-arrow" onClick={() => pick(i + 1)} aria-label="Banner siguiente"><Icon n="right" /></button><button onClick={() => setPlay(v => !v)} aria-label={play ? 'Pausar los banners' : 'Reanudar los banners'}><Icon n={play ? 'pause' : 'play'} /></button></div>}
   </section>
 }
-const PERKS = [['seal', 'Perfumes originales', 'Árabes y de diseñador'], ['layers', 'Precio por cantidad', 'Combinás modelos y marcas'], ['truck', 'Envíos a todo el país', 'En el día según la zona'], ['chat', 'Asesoramiento personal', 'Te ayudamos a elegir']]
+const PERKS = [['seal', 'Perfumes originales', 'Árabes y de diseñador'], ['layers', 'Mayorista desde 3 unidades', 'Combinás modelos y marcas'], ['truck', 'Envíos a todo el país', 'O retiro en Zona Sur'], ['years', 'Más de 2 años de trayectoria', 'Atención personal']]
 
 function Simulator({ list }: { list: Product[] }) {
   const { content: { home }, add, setCartOpen } = useStore(), [u, setU] = useState(3), pick = list.slice(0, u), tier = u >= 6 ? 3 : u >= 3 ? 2 : 1

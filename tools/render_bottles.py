@@ -187,41 +187,64 @@ def product(i):
     area((-3.2, -2.2, 3.6), (0, 0, .8), 1.6, 120, '#fffaf4', 3); area((3.4, -1.2, 1.8), (0, 0, .8), .5, 45, '#ffffff', 3)
     H = SHAPES[sh]['h']; cam((0, -7.2, 1.7), (0, 0, (H+.5)*.46), 92); save(f'frasco-{i+1:02d}')
 
+HW, HM = (2400, 1000), (1200, 700)   # banner de escritorio y de celular
+def view(mobile, z, target_z, lens, lens_m, up=1.0, tilt=0):
+    """La escena va centrada en celular y a la derecha en escritorio, para dejar lugar al texto."""
+    cam((0, -11, z), (0, 0, target_z), lens_m if mobile else lens, (0, tilt) if mobile else (-.235, tilt))
+
+def box3(name, w, d, h, m, loc, rot=0, bevel=.02):
+    v = [(x*w/2, y*d/2, z*h) for z in (0, 1) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    o = mesh(name, v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], m, False, bevel)
+    o.location = loc; o.rotation_euler = (0, 0, math.radians(rot)); return o
+
+def sun(loc, target, power, color, angle=1.2):
+    l = bpy.data.lights.new('s', 'SUN'); l.energy = power; l.color = lin(color)[:3]; l.angle = math.radians(angle)
+    o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o)
+    o.rotation_euler = (Vector(target)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
+
 def hero1(mobile):
-    reset(*((1000, 1000) if mobile else (2000, 1000))); world('#7a1322', .35)
-    wine = mat('pared', '#7a0a1c', .75); cyc(wine, 2.6); pl = mat('plinto', '#8a1226', .5, 0, 0, 1.45, .3); gold = mat('oro', '#c9925f', .22, 1)
-    plinth(pl, 1.15, .55, (0, .1, 0)); plinth(pl, .75, .28, (-1.55, -.35, 0)); plinth(pl, .8, .9, (1.55, .45, 0))
-    bottle('cubo', '#f3a48f', GOLD, loc=(0, .05, .55), rot=-12, s=1.12); bottle('gota', '#ffdf8a', GOLD, loc=(-1.55, -.35, .28), rot=16, s=.86)
-    bottle('torre', '#f2b8a8', '#f6e4d6', loc=(1.55, .4, .9), rot=-22, s=.88); bottle('petaca', '#e8955a', GOLD, loc=(1.15, -.95, 0), rot=-28, s=.62)
-    arc(gold, 2.35, math.radians(200), math.radians(28), .035, (0, 1.5, 1.55)); star(gold, .36, (2.2, 1.35, 2.35), .05)
-    area((-4, -3, 5), (0, 0, 1), 1.8, 620, '#ffe9d6', 3.4); area((4, -1.5, 2.4), (0, 0, 1.2), .7, 200, '#fff', 4); area((0, 2.2, 5), (0, 1, 1), 2.5, 160, '#ffd2b0'); area((0, -5, 1), (0, 2.6, 1.4), 3, 260, '#ffd9c4')
-    if mobile: cam((0, -11, 2.2), (0, 0, 1.5), 62)
-    else: cam((0, -11, 2.2), (0, 0, 1.5), 40, (-.24, 0))
-    save('hero-1-m' if mobile else 'hero-1')
+    """MURI: el arco y la estrella del logo sobre bordó profundo."""
+    reset(*(HM if mobile else HW)); world('#5a0612', .16)
+    cyc(mat('pared', '#5c0411', .8), 3.4); gold = mat('oro', '#d19a63', .18, 1)
+    floor = mesh('piso', [(-15, -14, .004), (15, -14, .004), (15, 1.9, .004), (-15, 1.9, .004)], [(0, 1, 2, 3)], mat('piso', '#4a030d', .22, 0, 0, 1.45, .6))
+    pl = mat('plinto', '#6d0413', .35, 0, 0, 1.45, .5)
+    plinth(pl, 1.05, .34, (0, .1, 0)); plinth(pl, .78, .62, (1.55, .5, 0))
+    bottle('cubo', '#ffae92', GOLD, loc=(0, 0, .34), rot=-10, s=1.34)
+    bottle('gota', '#ffd27a', GOLD, loc=(-1.5, -.25, 0), rot=14, s=1.02)
+    bottle('torre', '#f0b49c', '#fcecdf', loc=(1.55, .45, .62), rot=-20, s=.92)
+    arc(gold, 2.5, math.radians(186), math.radians(36), .04, (0, 1.5, 1.15)); star(gold, .42, (2.28, 1.35, 2.72), .06, (math.pi/2, 0, math.radians(-12)))
+    area((-4, -3.4, 5), (0, 0, 1), 1.4, 420, '#ffe6cf', 3.4); area((4.2, -1.2, 2.6), (0, 0, 1.2), .6, 190, '#fff1e4', 4)
+    area((0, 2.6, 5.4), (0, .4, .8), 2.2, 200, '#ffc79a'); area((.4, 1.2, .3), (0, 3.4, 2.0), 1.6, 80, '#ff9d72')
+    area((1.5, -9, 3.2), (.5, 0, 1.6), 5, 150, '#ffdcb8')
+    view(mobile, 1.9, 1.56, 39, 59); save('hero-1-m' if mobile else 'hero-1')
 
 def hero2(mobile):
-    reset(*((1000, 1000) if mobile else (2000, 1000))); world('#fff6ee', .55)
-    cyc(mat('p', '#f7dcc8', .9), 3); pl = mat('pl', '#fbe9db', .6); wn = mat('wn', '#7a0a1c', .5, 0, 0, 1.45, .3)
-    six = [('cilindro','#f0a9a0',GOLD,None),('cubo','#8d1226',GOLD,None),('octogono','#d07a2a',GOLD,None),('domo','#e6a59c','#6d0413',None),('torre','#e3a04a','#4a0510',None),('gota','#a3263b',GOLD,None)]
-    for i, (sh, l, c, o) in enumerate(six):
-        row = i//3; x = (i % 3-1)*1.5+(.35 if row else -.1); y = .9 if row else -.7; h = 1.25 if row else .22
-        plinth(wn if i in (1, 5) else pl, .72, h, (x, y, 0)); bottle(sh, l, c, loc=(x, y, h), rot=-14+i*5, s=.82, opaque=o)
-    area((-4, -3, 5.5), (0, 0, 1), 1.4, 360, '#fff8f0', 3); area((4.5, -2, 2), (0, 0, 1.2), .6, 90, '#fff', 4)
-    if mobile: cam((0, -11, 2.9), (.05, 0, 1.45), 60)
-    else: cam((0, -11, 2.9), (.05, 0, 1.45), 39, (-.24, 0))
-    save('hero-2-m' if mobile else 'hero-2')
+    """Mayorista: seis perfumes distintos en escalera; los escalones 3 y 6 marcan los cambios de precio."""
+    reset(*(HM if mobile else HW)); world('#fff3e8', .5)
+    cyc(mat('p', '#f3d6c1', .9), 3.2); cr = mat('cr', '#f0d5c1', .7); wn = mat('wn', '#6d0413', .35, 0, 0, 1.45, .5)
+    six = [('cilindro', '#f0a9a0', GOLD), ('petaca', '#e3a04a', '#6d0413'), ('cubo', '#a51c34', GOLD), ('torre', '#f3cfa0', '#4a0510'), ('domo', '#e6a59c', GOLD), ('gota', '#d98a35', GOLD)]
+    for i, (sh, l, c) in enumerate(six):
+        x, h = (i-2.5)*.98, .14+i*.27; box3('esc', .985, 1.7, h, wn if i in (2, 5) else cr, (x, .1, 0), 0, .012)
+        bottle(sh, l, c, loc=(x, -.12, h), rot=-12+i*3, s=.74 if sh in ('petaca', 'cubo') else .8)
+    sun((-5, -4.6, 5.4), (0, 0, 0), 1.55, '#fff0dc', 1.5)
+    for k in range(5):   # sombra de ventana
+        box3('som', .22, .05, 9, cr, (-8.2+k*1.5, -6.2, 0)).visible_camera = False
+    area((-4, -4, 5), (0, 0, 1), 2, 90, '#fff8f0'); area((4.6, -2, 2.4), (0, 0, 1.2), .6, 70, '#fff', 4)
+    view(mobile, 2.5, 1.5, 33, 57); save('hero-2-m' if mobile else 'hero-2')
 
 def hero3(mobile):
-    reset(*((1000, 1000) if mobile else (2000, 1000))); world('#f6e2d2', .5)
-    cyc(mat('p', '#eccdb6', .85), 2.6); cr = mat('cr', '#fbe6d6', .7); wn = mat('wn', '#6d0413', .5, 0, 0, 1.45, .3)
-    plinth(cr, 1.7, .25, (0, .2, 0)); plinth(wn, 1.0, .5, (0, .1, .25))
-    disc = loft('disc', section(1.75, 1.75, 2, 160), [(0, 1, 1), (.12, 1, 1)], wn, True, .02); disc.rotation_euler = (math.pi/2, 0, 0); disc.location = (0, 1.5, 1.85)
-    bottle('facetado', '#f0b25c', GOLD, loc=(0, 0, .75), rot=-10, s=1.12)
-    bottle('cilindro', '#f3b7a6', '#fbe6d6', loc=(-1.35, -.45, 0.25), rot=12, s=.68); bottle('cubo', '#000', GOLD, loc=(1.3, -.4, .25), rot=-24, s=.66, opaque='#5c0412')
-    area((-4, -3, 4.6), (0, 0, 1), .9, 330, '#fff8f0', 2); area((4, -1.5, 2.4), (0, 0, 1.2), .6, 150, '#fff', 4)
-    if mobile: cam((0, -11, 1.9), (0, 0, 1.6), 62)
-    else: cam((0, -11, 1.9), (0, 0, 1.6), 40, (-.24, 0))
-    save('hero-3-m' if mobile else 'hero-3')
+    """Novedades: una caja recién abierta sobre dorado."""
+    reset(*(HM if mobile else HW)); world('#f6d9b8', .55)
+    cyc(mat('p', '#d3a273', .85), 3.0); wn = mat('wn', '#6d0413', .4, 0, 0, 1.45, .4); cr = mat('cr', '#fcecdf', .85); gold = mat('oro', '#d9a570', .22, 1)
+    star(mat('est', '#e3b98c', .5), 2.0, (0, 2.8, 1.95), .16)
+    W, D, H, T = 1.75, 1.35, .92, .05
+    for w, d, x, y in ((W, T, 0, -D/2), (W, T, 0, D/2), (T, D, -W/2, 0), (T, D, W/2, 0)): box3('caja', w, d, H, wn, (x, y, 0), 0, .012)
+    box3('forro', W-.08, D-.08, .5, cr, (0, 0, .02), 0, .03); star(gold, .2, (0, -D/2-.04, H*.5), .02)
+    bottle('facetado', '#f2ae55', GOLD, loc=(0, 0, .52), rot=-10, s=1.12)
+    box3('tapa', W*.86, D*.9, .26, wn, (1.66, -.3, 0), -10, .02)
+    bottle('cilindro', '#f3b7a6', '#fcecdf', loc=(-1.6, -.35, 0), rot=12, s=.84); bottle('petaca', '#a3263b', GOLD, loc=(1.66, -.3, .26), rot=-20, s=.82)
+    area((-4, -3.4, 4.8), (0, 0, 1), 1, 330, '#fff2e2', 2.4); area((4.2, -1.6, 2.6), (0, 0, 1.2), .6, 140, '#fff', 4); area((0, 1.4, 5), (0, 2.8, 1.8), 2, 90, '#ffe0b8')
+    view(mobile, 2.3, 1.42, 39, 60); save('hero-3-m' if mobile else 'hero-3')
 
 def cat(kind):
     reset(1100, 900); world('#fff6ee' if kind == 'disenador' else '#7a1322', .5 if kind == 'disenador' else .4)

@@ -1,12 +1,12 @@
 // Contenido inicial. Los datos que MURI todavía no pasó quedan vacíos a propósito: nada se inventa.
 import type { Content } from '../lib/types.ts'
 export const CONTENT: Content = {
-  settings: { whatsapp: '', instagram_url: '', mercadolibre_url: '', ml_sales: '', ml_reputation: '', bar: ['Envíos a todo el país', 'Precio mayorista desde 3 perfumes, combinados como quieras'],
+  settings: { whatsapp: '', instagram_url: '', mercadolibre_url: '', ml_sales: '', ml_reputation: '', bar: ['Precio mayorista desde 3 perfumes combinados', 'Envíos a todo el país', 'Perfumes originales'],
     shipping_text: 'Despachamos a todas las provincias. Coordinamos el transporte y el costo según tu localidad.', sameday_text: 'Si estás dentro de la zona de cobertura, lo recibís en el día. Escribinos tu barrio y te confirmamos.', pickup_text: 'Retirás en nuestro depósito de Remedios de Escalada, con día y horario acordados antes.', map_query: 'Remedios de Escalada, Lanús, Buenos Aires' },
   banners: [
-    { title: 'Tu próxima fragancia está acá.', text: 'Perfumes originales, precios increíbles y beneficios por cantidad.', image: 'img/hero-1.webp', image_mobile: 'img/hero-1-m.webp', dark: true, buttons: [{ label: 'Explorar catálogo', to: '/catalogo' }, { label: 'Comprá por mayor', to: '/#mayorista' }] },
-    { title: 'Cuantos más perfumes llevás, menos pagás.', text: 'Combiná marcas y modelos: con 3 accedés al precio mayorista y con 6, a nuestro mejor precio.', image: 'img/hero-2.webp', image_mobile: 'img/hero-2-m.webp', dark: false, buttons: [{ label: 'Armá tu pedido', to: '/catalogo' }] },
-    { title: 'Descubrí nuestros últimos ingresos.', text: 'Lo más nuevo del catálogo, listo para sumar a tu colección.', image: 'img/hero-3.webp', image_mobile: 'img/hero-3-m.webp', dark: false, buttons: [{ label: 'Ver novedades', to: '/catalogo?ver=nuevos' }] }],
+    { title: 'Tu próxima fragancia está acá.', text: 'Perfumes árabes y de diseñador originales. Comprá por unidad o accedé a mejores precios desde 3 perfumes.', image: 'img/hero-1.webp', image_mobile: 'img/hero-1-m.webp', dark: true, buttons: [{ label: 'Ver perfumes', to: '/catalogo' }, { label: 'Comprá por mayor', to: '/#mayorista' }] },
+    { title: 'Cuantos más perfumes llevás, menos pagás.', text: 'Combiná libremente modelos y marcas. Con 3 perfumes, todo tu pedido pasa a precio mayorista.', image: 'img/hero-2.webp', image_mobile: 'img/hero-2-m.webp', dark: false, extra: 'escala', buttons: [{ label: 'Armá tu pedido', to: '/catalogo' }] },
+    { title: 'Recién llegados a MURI.', text: 'Descubrí los nuevos ingresos y sumá una fragancia distinta a tu colección.', image: 'img/hero-3.webp', image_mobile: 'img/hero-3-m.webp', dark: false, extra: 'nuevos', buttons: [{ label: 'Ver nuevos ingresos', to: '/catalogo?ver=nuevos' }] }],
   faqs: [
     { q: '¿Los perfumes son originales?', a: 'Sí. Vendemos únicamente perfumes originales, árabes y de diseñador.' },
     { q: '¿Cómo accedo al precio mayorista?', a: 'Se aplica solo. Con 3 perfumes en el carrito, todos pasan a precio mayorista; con 6 o más, pasan a precio mayorista avanzado.' },

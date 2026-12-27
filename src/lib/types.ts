@@ -8,7 +8,7 @@ export interface Product {
 }
 export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }
-export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[] }
+export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos' }
 export interface Content {
   settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; bar: string[]; shipping_text: string; sameday_text: string; pickup_text: string; map_query: string }
   banners: Banner[]
