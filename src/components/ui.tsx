@@ -56,7 +56,7 @@ export const Consult = ({ p }: { p: Product }) => useWa().on ? <WaButton classNa
 export function Card({ p }: { p: Product }) {
   const { add, qtyOf, setQty, sum } = useStore(), q = qtyOf(p.slug), now = unitPrice(p, sum.tier), w = unitPrice(p, 2), a = unitPrice(p, 3)
   const meta = [p.concentration, p.ml && `${p.ml} ml`].filter(Boolean).join(' · ')
-  return <article className="card">
+  return <article className={p.stock === 0 ? 'card gone' : 'card'}>
     <Link to={`/producto/${p.slug}`} className="card-img" tabIndex={-1} aria-hidden="true"><Photo p={p} />{p.offer_price ? <b className="tag">Oferta</b> : p.is_new ? <b className="tag soft">Nuevo</b> : null}</Link>
     <div className="card-body">
       <p className="brand">{p.brand}</p><h3><Link to={`/producto/${p.slug}`}>{p.name}</Link></h3><p className="meta">{meta || '\u00a0'}</p>

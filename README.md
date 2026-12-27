@@ -17,6 +17,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `node tests/mayorista.cjs` | armador de combinaciones y cómo comprar (igual que las anteriores) |
 | `node tests/novedades.cjs` | recién llegados, su orden en el panel y el asesoramiento (igual que las anteriores) |
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y su carga desde el panel (igual que las anteriores) |
+| `node tests/catalogo.cjs` | buscador, filtros, orden, estados de stock y fichas en siete anchos (igual que las anteriores) |
 | `node tests/produccion.cjs` | compila aparte el modo real con una base simulada: nada pendiente, vacío ni sin destinatario a la vista (no necesita servidor ni cuentas) |
 | `npm run build` | versión para Netlify, con una página HTML por perfume |
 | `npm run build:preview` | vista previa autocontenida |

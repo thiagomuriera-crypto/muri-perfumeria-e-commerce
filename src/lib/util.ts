@@ -3,6 +3,12 @@ import { tierName } from './pricing.ts'
 export const money = (n: number) => '$' + Math.round(n).toLocaleString('es-AR')
 export const title = (p: Pick<Product, 'brand' | 'name'>) => `${p.brand} ${p.name}`
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+/** Búsqueda sin acentos, mayúsculas ni signos: cada palabra tiene que aparecer en algún dato del perfume. */
+const plain = (s: string) => norm(s).replace(/['’`´.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export function finder(q: string) {
+  const w = plain(q).split(' ').filter(Boolean)
+  return (p: Product) => { if (!w.length) return true; const t = plain([p.brand, p.name, p.gender, p.family, p.concentration, p.ml && `${p.ml}ml`, ...p.notes_top, ...p.notes_heart, ...p.notes_base].filter(Boolean).join(' ')); return w.every(x => t.includes(x)) || plain(title(p)).replace(/ /g, '').includes(w.join('')) }
+}
 export const slugify = (s: string) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 export const plural = (n: number) => `${n} ${n === 1 ? 'perfume' : 'perfumes'}`
 export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`

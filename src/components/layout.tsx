@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { IS_DEMO, IS_PREVIEW, api, errorText } from '../lib/api.ts'
 import { nextStep, tierName, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { OrderResult } from '../lib/types.ts'
-import { asset, money, norm, orderMessage, plural, safeUrl, title, waLink } from '../lib/util.ts'
+import { asset, finder, money, orderMessage, plural, safeUrl, title, waLink } from '../lib/util.ts'
 import { Icon, Logo, Money, Qty, Star, TierArc, WaButton, WaIcon, photo, useDialog, useWa } from './ui.tsx'
 
 const NAV = [['/catalogo', 'Catálogo'], ['/catalogo?cat=arabes', 'Perfumes árabes'], ['/catalogo?cat=disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
 
 export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFocus?: boolean; id: string }) {
   const { products } = useStore(), nav = useNavigate(), [q, setQ] = useState(''), [open, setOpen] = useState(false), [i, setI] = useState(-1), box = useRef<HTMLFormElement>(null)
-  const hits = useMemo(() => { const w = norm(q).split(/\s+/).filter(Boolean); return w.length ? products.filter(p => { const t = norm([p.brand, p.name, p.family, ...p.notes_top, ...p.notes_heart, ...p.notes_base].join(' ')); return w.every(x => t.includes(x)) }) : [] }, [q, products])
+  const hits = useMemo(() => q.trim() ? products.filter(finder(q)) : [], [q, products])
   const top = hits.slice(0, 6), go = (to: string) => { nav(to); setOpen(false); setQ(''); setI(-1); (document.activeElement as HTMLElement)?.blur(); onDone?.() }
   const show = open && q.trim() !== ''
   return <form ref={box} className="search" role="search" onSubmit={e => { e.preventDefault(); if (top[i]) go(`/producto/${top[i].slug}`); else if (q.trim()) go(`/catalogo?q=${encodeURIComponent(q.trim())}`) }} onBlur={e => { if (!box.current?.contains(e.relatedTarget)) setOpen(false) }}>
     <Icon n="search" /><input id={id} type="search" autoComplete="off" autoFocus={autoFocus} placeholder="Buscá tu perfume" aria-label="Buscar perfumes" role="combobox" aria-expanded={show} aria-controls={id + '-list'} aria-activedescendant={i >= 0 ? `${id}-${i}` : undefined} value={q}
       onFocus={() => setOpen(true)} onChange={e => { setQ(e.target.value); setOpen(true); setI(-1) }} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(x + 1, top.length - 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setI(x => Math.max(x - 1, -1)) } if (e.key === 'Escape') setOpen(false) }} />
     {show && <div className="results" id={id + '-list'} role="listbox">
-      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><img src={asset(photo(p))} alt="" width={44} height={52} /><span><b>{p.name}</b>{p.brand}</span><em>{p.price_retail ? money(unitPrice(p, 1)!) : 'Consultar'}</em></button>)}
+      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><img src={asset(photo(p))} alt="" width={44} height={52} /><span><b>{p.name}</b>{p.brand}</span><em>{p.price_retail == null ? 'Consultar' : p.stock === 0 ? 'Sin stock' : money(unitPrice(p, 1)!)}</em></button>)}
       {hits.length > 6 && <button type="submit" className="more">Ver los {hits.length} resultados</button>}
       {!hits.length && <p>No encontramos “{q}”. Probá con otra marca o nota.</p>}</div>}
   </form>
@@ -90,12 +90,16 @@ function Footer() {
     <p className="wrap legal">MURI Perfumería. Las marcas mencionadas pertenecen a sus titulares.{IS_DEMO && <> <Link to="/admin">Panel administrativo</Link></>}</p></footer>
 }
 
+/** Altura de cada pantalla visitada, para volver al mismo lugar del catálogo. */
+const seen = new Map<string, number>()
 export function Layout() {
+  const how = useNavigationType()
   const wa = useWa(), { sum, toasts: all, cartOpen, setCartOpen } = useStore(), loc = useLocation(), toasts = cartOpen ? all.filter(t => !t.big) : all // en el carrito, el logro se muestra en el arco
   // Como popover, el aviso queda por encima del carrito abierto.
   const pop = useRef<HTMLDivElement>(null)
   useEffect(() => { const e = pop.current; if (!e?.showPopover) return; if (e.matches(':popover-open')) e.hidePopover(); if (toasts.length) e.showPopover() }, [all, cartOpen])
-  useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key])
+  useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else if (how === 'POP') { const y = seen.get(loc.key) ?? 0; requestAnimationFrame(() => scrollTo(0, y)) } else if (how === 'PUSH') scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key]) // filtrar reemplaza la dirección y no mueve la página
+  useEffect(() => { const f = () => { seen.set(loc.key, scrollY) }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [loc.key])
   return <><a className="skip" href="#contenido">Ir al contenido</a>
     {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b> con datos provisorios <u>Ver cuáles</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía son provisorios: las fotos, el stock, el precio desde 6 unidades y qué perfumes figuran como nuevos o más vendidos.</p></details>}
     <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />
