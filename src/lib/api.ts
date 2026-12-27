@@ -2,17 +2,19 @@ import catalog from '../data/catalogo.json'
 import { CONTENT, DEMO } from '../data/contenido.ts'
 import { totals, unitPrice } from './pricing.ts'
 import { infoErrors } from './checkout.ts'
+import { contentError } from './content.ts'
+import { applyChanges, type Change } from './products.ts'
 import type { Category, Content, Line, Order, OrderInfo, OrderResult, OrderStatus, Product } from './types.ts'
-import { shrink, title } from './util.ts'
+import { shrink, slugify, title } from './util.ts'
 
 export interface Api {
   load(admin?: boolean): Promise<{ products: Product[]; categories: Category[]; content: Content }>
   createOrder(lines: Line[], key: string, expected: number, info: OrderInfo): Promise<OrderResult>
   session(): Promise<boolean>; login(email: string, password: string): Promise<void>; logout(): Promise<void>
-  saveProducts(list: Product[]): Promise<void>; deleteProduct(slug: string): Promise<void>
+  /** Alta, edición, importación y baja: se aplica todo o nada. */ saveProducts(changes: Change[]): Promise<void>
   saveCategories(list: Category[], removed: string[]): Promise<void>
   saveContent<K extends keyof Content>(key: K, value: Content[K]): Promise<void>
-  orders(): Promise<Order[]>; setStatus(id: string, s: OrderStatus): Promise<void>
+  orders(): Promise<Order[]>; /** `from`: el estado que se veía; si otro ya lo cambió, no se pisa. */ setStatus(id: string, from: OrderStatus, s: OrderStatus): Promise<void>
   upload(f: File): Promise<string>
 }
 const env = import.meta.env
@@ -20,6 +22,9 @@ export const IS_DEMO = !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_
 export const IS_PREVIEW = env.MODE === 'preview'
 const CATS: Category[] = [{ slug: 'arabes', name: 'Perfumes árabes', position: 1 }, { slug: 'disenador', name: 'Perfumes de diseñador', position: 2 }]
 const clone = <T,>(x: T): T => structuredClone(x)
+
+const checkCats = (l: Category[]) => { const n = l.map(c => slugify(c.name)); if (!l.length || l.some(c => c.name.trim().length < 2 || c.name.length > 60) || new Set(n).size !== n.length) throw new Error('Cada categoría necesita un nombre distinto, de 2 a 60 letras.') }
+const checkContent = <K extends keyof Content>(k: K, v: Content[K]) => { const e = contentError(k, v); if (e) throw new Error(e) }
 
 // ───────── Modo demostración: todo vive en este navegador ─────────
 function demoApi(): Api {
@@ -30,7 +35,7 @@ function demoApi(): Api {
   let db = clone(fresh()), last = ''
   // Cada operación parte de lo último guardado: otra pestaña (el panel) pudo cambiarlo.
   const sync = () => { try { const v = localStorage.getItem(KEY); if (v && v !== last) { const x: DB = JSON.parse(v); x.content.home = { ...CONTENT.home, ...x.content.home }; x.content.settings = { ...CONTENT.settings, ...x.content.settings }; db = x; last = v } } catch { /* se sigue con lo que hay en memoria */ } }
-  const commit = () => { const v = JSON.stringify(db); try { localStorage.setItem(KEY, v); last = v } catch { /* sin almacenamiento: dura hasta recargar */ } }
+  const commit = () => { const v = JSON.stringify(db); try { localStorage.setItem(KEY, v); last = v } catch (e) { if ((e as Error).name === 'QuotaExceededError') { if (last) db = JSON.parse(last); throw new Error('SIN_ESPACIO') } /* sin almacenamiento: dura hasta recargar */ } }
   const ops: Api = {
     async load(admin) { return clone({ products: admin ? db.products : db.products.filter(p => p.active), categories: db.categories, content: db.content }) },
     async createOrder(lines, key, expected, info) {
@@ -47,19 +52,18 @@ function demoApi(): Api {
       return clone(o)
     },
     async session() { return true }, async login() {}, async logout() {},
-    async saveProducts(list) { for (const p of list) { const i = db.products.findIndex(x => x.slug === p.slug); if (i < 0) db.products.push(clone(p)); else db.products[i] = clone(p) } commit() },
-    async deleteProduct(slug) { db.products = db.products.filter(p => p.slug !== slug); commit() },
-    async saveCategories(list, removed) { if (db.products.some(p => removed.includes(p.category))) throw new Error('Esa categoría todavía tiene perfumes.'); db.categories = clone(list); commit() },
-    async saveContent(key, value) { db.content[key] = clone(value); commit() },
+    async saveProducts(changes) { db.products = applyChanges(db.products, clone(changes), db.categories.map(c => c.slug), slug => db.orders.some(o => o.items.some(i => i.slug === slug))); commit() },
+    async saveCategories(list, removed) { checkCats(list); if (db.products.some(p => removed.includes(p.category))) throw new Error('Esa categoría todavía tiene perfumes.'); db.categories = clone(list); commit() },
+    async saveContent(key, value) { checkContent(key, value); db.content[key] = clone(value); commit() },
     async orders() { return clone(db.orders).reverse() },
-    async setStatus(id, s) {
-      const o = db.orders.find(x => x.id === id)!; if (o.status === s) return
+    async setStatus(id, from, s) {
+      const o = db.orders.find(x => x.id === id); if (!o) throw new Error('PEDIDO_INEXISTENTE'); if (o.status === s) return; if (o.status !== from) throw new Error('PEDIDO_CAMBIO')
       const find = (i: { slug?: string }) => db.products.find(p => p.slug === i.slug)
       if (s === 'confirmado') {
         const bad = o.items.filter(i => { const p = find(i); return !p || p.stock == null || p.stock < i.qty })
         if (bad.length) throw new Error('SIN_STOCK: ' + bad.map(i => { const p = find(i); return `${i.title} (${!p ? 'eliminado del catálogo' : p.stock == null ? 'stock sin cargar' : `stock ${p.stock}, pedido ${i.qty}`})` }).join(', '))
         o.items.forEach(i => { find(i)!.stock! -= i.qty })
-      } else if (o.status === 'confirmado') o.items.forEach(i => { const p = find(i); if (p) p.stock = (p.stock ?? 0) + i.qty })
+      } else if (o.status === 'confirmado') o.items.forEach(i => { const p = find(i); if (p?.stock != null) p.stock = Math.min(p.stock + i.qty, 99999) })
       o.status = s; o.confirmed_at = s === 'confirmado' ? new Date().toISOString() : null; commit()
     },
     async upload(f) { const b = await shrink(f, 900); return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(b) }) }
@@ -85,21 +89,30 @@ async function supabaseApi(): Promise<Api> {
     async session() { return !!(await sb.auth.getSession()).data.session && admin() },
     async login(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error('El correo o la contraseña no son correctos.'); if (!await admin()) { await sb.auth.signOut(); throw new Error('Esta cuenta no tiene permiso de administrador.') } },
     async logout() { await sb.auth.signOut() },
-    async saveProducts(list) { const known = list.filter(p => p.id), fresh = list.filter(p => !p.id); if (known.length) ok(await sb.from('products').upsert(known)); if (fresh.length) ok(await sb.from('products').insert(fresh)) },
-    async deleteProduct(slug) { ok(await sb.from('products').delete().eq('slug', slug)) },
-    async saveCategories(list, removed) { if (removed.length) { const r = await sb.from('categories').delete().in('slug', removed); if (r.error) throw new Error('Esa categoría todavía tiene perfumes.') } ok(await sb.from('categories').upsert(list)) },
-    async saveContent(key, value) { ok(await sb.from('site_content').upsert({ key, value })) },
+    async saveProducts(changes) { ok(await sb.rpc('save_products', { p_items: changes })) },
+    async saveCategories(list, removed) { checkCats(list); if (removed.length) { const r = await sb.from('categories').delete().in('slug', removed); if (r.error) throw new Error('Esa categoría todavía tiene perfumes.') } ok(await sb.from('categories').upsert(list)) },
+    async saveContent(key, value) { checkContent(key, value); ok(await sb.from('site_content').upsert({ key, value })) },
     async orders() { const r = ok(await sb.from('orders').select('*, items:order_items(title,qty,unit_price,retail_price)').order('created_at', { ascending: false }).limit(300)); return r as unknown as Order[] },
-    async setStatus(id, s) { ok(await sb.rpc('set_order_status', { p_order: id, p_status: s })) },
-    async upload(f) { const b = await shrink(f), path = `${crypto.randomUUID()}.webp`; ok(await sb.storage.from('imagenes').upload(path, b, { contentType: 'image/webp', cacheControl: '31536000' })); return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl }
+    async setStatus(id, from, s) { ok(await sb.rpc('set_order_status', { p_order: id, p_from: from, p_status: s })) },
+    async upload(f) { const b = await shrink(f), path = `${crypto.randomUUID()}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`; ok(await sb.storage.from('imagenes').upload(path, b, { contentType: b.type, cacheControl: '31536000' })); return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl }
   }
 }
 let inst: Promise<Api> | undefined
-export const api = () => inst ??= IS_DEMO ? Promise.resolve(demoApi()) : supabaseApi()
+// La condición va escrita acá para que la versión real no incluya la demostración ni su catálogo.
+export const api = () => inst ??= !import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ? Promise.resolve(demoApi()) : supabaseApi()
 export const resetDemo = () => { try { localStorage.removeItem('muri-demo-1') } catch { /* nada */ } inst = undefined }
 
+/** Sesión vencida o sin permiso: el panel ofrece volver a ingresar. */
+export const AUTH = 'Tu sesión venció o no tiene permiso. Volvé a ingresar.'
 export function errorText(e: unknown) {
   const m = e instanceof Error ? e.message : String(e)
   if (m.startsWith('SIN_STOCK')) return 'No alcanza el stock: ' + m.slice(11)
-  return ({ PRECIO_CAMBIO: 'Algunos precios se actualizaron. Revisá el total y volvé a finalizar.', PRODUCTO_NO_DISPONIBLE: 'Un perfume del carrito dejó de estar disponible. Lo actualizamos.', DEMASIADOS_PEDIDOS: 'Hay muchos pedidos en este momento. Probá de nuevo en un minuto.', PEDIDO_INVALIDO: 'No pudimos leer el pedido. Revisá las cantidades.', DATOS_INCOMPLETOS: 'Faltan datos: revisá tu nombre, la modalidad y la localidad.', SIN_DESTINATARIO: 'Por ahora no podemos recibir pedidos por WhatsApp.', NO_AUTORIZADO: 'Tu sesión no tiene permiso. Volvé a ingresar.' } as Record<string, string>)[m] ?? (/fetch|network/i.test(m) ? 'No hay conexión. Revisá internet y probá de nuevo.' : /out of range/i.test(m) ? 'No pudimos leer el pedido. Revisá las cantidades.' : m)
+  const about = m.slice(m.indexOf(':') + 2)
+  if (m.startsWith('PRODUCTO_DUPLICADO')) return `${about}: ya existe un perfume igual. Editá el que está cargado.`
+  if (m.startsWith('CAMBIO_MIENTRAS')) return `${about} cambió mientras lo editabas, por una venta o desde otro dispositivo. No se guardó nada.`
+  if (m.startsWith('TIENE_HISTORIAL')) return `${about} figura en pedidos, así que no se puede eliminar. Despublicalo: deja de venderse y el historial queda.`
+  if (/precios_escalonados/.test(m)) return 'Los precios no son coherentes: cada escalón tiene que ser igual o menor al anterior, y una oferta necesita tu confirmación.'
+  if (/violates check constraint|invalid input syntax|value too long/.test(m)) return 'Hay un dato que no es válido. No se guardó nada.'
+  if (/jwt|permission denied|row-level security/i.test(m)) return AUTH
+  return ({ PRODUCTO_REPETIDO: 'El mismo perfume aparece dos veces en el cambio. No se guardó nada.', PRODUCTO_INEXISTENTE: 'Ese perfume ya no existe. Actualizá el panel.', PRODUCTO_INVALIDO: 'Hay un dato que no es válido. No se guardó nada.', CONTENIDO_INVALIDO: 'Hay un dato que no se puede publicar. Revisá enlaces, imágenes, WhatsApp y zona.', PEDIDO_CAMBIO: 'Ese pedido ya cambió de estado desde otra pantalla. Lo actualizamos: revisalo antes de seguir.', PEDIDO_INEXISTENTE: 'Ese pedido ya no existe.', SIN_ESPACIO: 'Este navegador no tiene más lugar para la demostración. Probá con menos fotos. No se guardó nada.', PRECIO_CAMBIO: 'Algunos precios se actualizaron. Revisá el total y volvé a finalizar.', PRODUCTO_NO_DISPONIBLE: 'Un perfume del carrito dejó de estar disponible. Lo actualizamos.', DEMASIADOS_PEDIDOS: 'Hay muchos pedidos en este momento. Probá de nuevo en un minuto.', PEDIDO_INVALIDO: 'No pudimos leer el pedido. Revisá las cantidades.', DATOS_INCOMPLETOS: 'Faltan datos: revisá tu nombre, la modalidad y la localidad.', SIN_DESTINATARIO: 'Por ahora no podemos recibir pedidos por WhatsApp.', NO_AUTORIZADO: AUTH } as Record<string, string>)[m] ?? (/fetch|network/i.test(m) ? 'No hay conexión. Revisá internet y probá de nuevo.' : /out of range/i.test(m) ? 'No pudimos leer el pedido. Revisá las cantidades.' : m)
 }

@@ -25,17 +25,70 @@ select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":-3}
 select pg_temp.falla($$select create_order('[{"slug":"x''; drop table products;--","qty":1}]', gen_random_uuid(), 1, 'Ana', 'retiro')$$, 'PRODUCTO_NO_DISPONIBLE');
 select pg_temp.falla($$select create_order('[{"slug":"rayhaan-obsidian","qty":1}]', gen_random_uuid(), 1, 'Ana', 'retiro')$$, 'PRODUCTO_NO_DISPONIBLE');
 select pg_temp.falla('select * from orders', 'permission denied'); select pg_temp.falla('update products set price_retail=1', 'permission denied');
-select pg_temp.falla($$select set_order_status(gen_random_uuid(),'confirmado')$$, 'permission denied');
+select pg_temp.falla($$select set_order_status(gen_random_uuid(),'pendiente','confirmado')$$, 'permission denied');
 reset role; set role authenticated; set request.uid='00000000-0000-0000-0000-000000000002';
 select pg_temp.igual((select count(*)::int from orders), 0, 'usuario no admin no ve pedidos');
-with u as (update products set price_retail=1 returning 1) select pg_temp.igual((select count(*)::int from u), 0, 'usuario no admin no edita');
+select pg_temp.falla('update products set price_retail=1', 'permission denied');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"price_retail":63000},"set":{"price_retail":1}}]')$$, 'NO_AUTORIZADO');
 select pg_temp.falla($$insert into admins values ('00000000-0000-0000-0000-000000000002')$$, 'permission denied');
-select pg_temp.falla($$select set_order_status(gen_random_uuid(),'confirmado')$$, 'NO_AUTORIZADO');
+select pg_temp.falla($$select set_order_status(gen_random_uuid(),'pendiente','confirmado')$$, 'NO_AUTORIZADO');
 set request.uid='00000000-0000-0000-0000-000000000001';
-select pg_temp.falla($$select set_order_status((select id from orders where units=6),'confirmado')$$, 'stock sin cargar');
-update products set stock=4 where slug='lattafa-yara-moi';
-select set_order_status((select id from orders where units=6),'confirmado'), set_order_status((select id from orders where units=6),'confirmado');
+select pg_temp.falla($$select set_order_status((select id from orders where units=6),'pendiente','confirmado')$$, 'stock sin cargar');
+select save_products('[{"slug":"lattafa-yara-moi","was":{"stock":null},"set":{"stock":4}}]');
+select set_order_status((select id from orders where units=6),'pendiente','confirmado'), set_order_status((select id from orders where units=6),'pendiente','confirmado');
 select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 3, 'descuenta una vez'); select pg_temp.igual((select stock from products where slug='lattafa-yara-moi'), 0, 'stock a cero');
-select set_order_status((select id from orders where units=6),'cancelado'); select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 5, 'anular devuelve stock');
-select pg_temp.falla($$update products set price_wholesale=999999 where slug='lattafa-khamrah'$$, 'precios_escalonados');
+select set_order_status((select id from orders where units=6),'confirmado','cancelado'); select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 5, 'anular devuelve stock');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"price_wholesale":53600},"set":{"price_wholesale":999999}}]')$$, 'precios_escalonados');
 select pg_temp.falla($$update orders set total=1$$, 'permission denied');
+-- ───────── Panel: guardar productos ─────────
+select pg_temp.falla($$update products set price_retail=1$$, 'permission denied');   -- ni siquiera el administrador escribe directo
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"stock":99},"set":{"stock":7}}]')$$, 'CAMBIO_MIENTRAS');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"stock":5},"set":{"stock":-1}}]')$$, 'stock_check');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"price_advanced":50400},"set":{"price_advanced":0}}]')$$, 'price_advanced_check');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"price_retail":63000},"set":{"price_retail":10.5}}]')$$, 'invalid input syntax');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"offer_price":null},"set":{"offer_price":60000}}]')$$, 'precios_escalonados');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","set":{"id":"00000000-0000-0000-0000-000000000009"}}]')$$, 'PRODUCTO_INVALIDO');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","set":{"import_key":"otro"}}]')$$, 'PRODUCTO_INVALIDO');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"images":[]},"set":{"images":["https://malo.example/x.png"]}}]')$$, 'images_check');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"images":[]},"set":{"images":["javascript:alert(1)"]}}]')$$, 'images_check');
+select pg_temp.falla(format($$select save_products('[{"slug":"otra-khamrah","isNew":true,"set":%s}]')$$, jsonb_build_object('brand', upper(brand), 'name', lower(name), 'category', category, 'ml', ml, 'concentration', concentration)), 'PRODUCTO_DUPLICADO') from products where slug='lattafa-khamrah';
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","isNew":true,"set":{"brand":"X","name":"Y","category":"arabes"}}]')$$, 'PRODUCTO_DUPLICADO');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","remove":true}]')$$, 'TIENE_HISTORIAL');
+-- todo o nada: la segunda fila es inválida y la primera no queda aplicada
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"stock":5},"set":{"stock":9}},{"slug":"no-existe","was":{},"set":{"stock":1}}]')$$, 'PRODUCTO_INEXISTENTE');
+select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 5, 'una fila mala no aplica ninguna');
+select save_products('[{"slug":"prueba-uno","isNew":true,"set":{"brand":"Prueba","name":"Uno''; drop table orders;--","category":"arabes","stock":0}}]');
+select pg_temp.igual((select active::text||stock from products where slug='prueba-uno'), 'false0', 'el alta queda sin publicar y con 0 explícito; el texto no se ejecuta');
+select pg_temp.igual((select delta||reason from stock_movements m join products p on p.id=m.product_id where p.slug='prueba-uno'), '0alta', 'el alta deja asiento');
+select save_products('[{"slug":"prueba-uno","was":{"stock":0},"set":{"stock":null}}]'); select pg_temp.igual((select stock from products where slug='prueba-uno'), null::int, '0 y sin dato se distinguen');
+-- estado: no se pisa lo que cambió otra pantalla
+select pg_temp.falla($$select set_order_status((select id from orders where units=6),'confirmado','pendiente')$$, 'PEDIDO_CAMBIO');
+select pg_temp.falla($$select set_order_status((select id from orders where units=6),'cancelado','enviado')$$, 'ESTADO_INVALIDO');
+select pg_temp.igual((select sum(delta)::int from stock_movements m join orders o on o.id=m.order_id where o.units=6), 0, 'venta y anulación se compensan en el historial');
+-- despublicar: no se compra y el pedido viejo no cambia
+select save_products('[{"slug":"lattafa-yara-moi","was":{"active":true,"price_retail":57800,"name":"Yara Moi"},"set":{"active":false,"price_retail":60000,"name":"Yara Moi Nuevo"}}]');
+select pg_temp.igual((select title||'|'||retail_price||'|'||unit_price from order_items i join orders o on o.id=i.order_id where o.units=6 and title like '%Yara%'), 'Lattafa Yara Moi|57800|49100', 'el pedido conserva nombre y precios');
+-- contenido público
+select pg_temp.falla($$insert into site_content values ('banners','[{"title":"x","image":"img/a.webp","buttons":[{"label":"x","to":"javascript:alert(1)"}]}]')$$, 'CONTENIDO_INVALIDO');
+select pg_temp.falla($$insert into site_content values ('home','{"media":[{"image":"img/a.webp","url":"javascript:alert(1)"}]}')$$, 'CONTENIDO_INVALIDO');
+select pg_temp.falla($$insert into site_content values ('testimonials','[{"image":"https://malo.example/x.png"}]')$$, 'CONTENIDO_INVALIDO');
+select pg_temp.falla($$update site_content set value='{"whatsapp":"123"}' where key='settings'$$, 'CONTENIDO_INVALIDO');
+select pg_temp.falla($$update site_content set value='{"map_query":"Calle 123"}' where key='settings'$$, 'CONTENIDO_INVALIDO');
+select pg_temp.falla($$select * from order_attempts$$, 'permission denied'); select pg_temp.falla($$select * from admins$$, 'permission denied');
+-- ───────── Ataques sin sesión ─────────
+reset role; reset request.uid; set role anon;
+select pg_temp.igual((select count(*)::int from products where slug in ('lattafa-yara-moi','prueba-uno')), 0, 'lo despublicado no se ve');
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-yara-moi","qty":1}]', gen_random_uuid(), 60000, 'Ana', 'retiro')$$, 'PRODUCTO_NO_DISPONIBLE');
+select pg_temp.falla('select customer_name from '||t, 'permission denied') from unnest(array['orders']) t; select pg_temp.falla('select * from '||t, 'permission denied') from unnest(array['order_items','stock_movements','order_attempts','admins']) t;
+select pg_temp.falla(q, 'permission denied') from unnest(array['insert into products(slug) values (''x'')','delete from products','insert into site_content values (''faqs'',''[]'')','update categories set name=''x''','delete from orders','truncate products','insert into admins values (gen_random_uuid())',
+  $$select save_products('[]')$$,$$select set_order_status(gen_random_uuid(),'pendiente','confirmado')$$]) q;
+-- freno por origen
+set request.headers='{"cf-connecting-ip":"203.0.113.7"}';
+select count(create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'retiro')) from generate_series(1,8);
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'retiro')$$, 'DEMASIADOS_PEDIDOS');
+set request.headers='{"cf-connecting-ip":"203.0.113.8"}'; select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, E'Ana\u202e\u200b Paz', 'retiro')->>'units'), '1', 'otro origen sigue pudiendo pedir');
+reset role; select pg_temp.igual((select customer_name from orders order by number desc limit 1), 'Ana Paz', 'quita caracteres invisibles'); select pg_temp.igual((select count(*)::int from order_attempts where origin like '%203.0%'), 0, 'no guarda la dirección de origen a la vista');
+-- toda tabla con datos tiene control por fila
+select pg_temp.igual((select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity), 0, 'RLS en todas las tablas');
+select pg_temp.igual((select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and not coalesce(p.proconfig::text,'') like '%search_path%'), 0, 'funciones con privilegios sin search_path abierto');
+select pg_temp.igual((select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')), 'create_order,is_admin', 'sin sesión solo se puede pedir');

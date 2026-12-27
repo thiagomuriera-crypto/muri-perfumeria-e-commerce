@@ -1,3 +1,4 @@
+import { realPhoto } from '../lib/products.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avail, Card, Consult, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo, useWa } from '../components/ui.tsx'
@@ -55,7 +56,7 @@ function NewPrice({ p }: { p: Product }) {
   return now == null ? <span className="new-price">Consultar precio</span> : <span className="new-price"><Money v={now} /> <small>c/u</small>{now < p.price_retail! && <s>{money(p.price_retail!)}</s>}</span>
 }
 function Fresh({ list: [hot, ...rest] }: { list: Product[] }) {
-  const { add, qtyOf, sum } = useStore(), q = qtyOf(hot.slug), all = [hot, ...rest.slice(0, 5)], fake = all.filter(p => !p.images.length).length, full = (p: Product) => p.stock != null && qtyOf(p.slug) >= p.stock
+  const { add, qtyOf, sum } = useStore(), q = qtyOf(hot.slug), all = [hot, ...rest.slice(0, 5)], fake = all.filter(p => !realPhoto(p)).length, full = (p: Product) => p.stock != null && qtyOf(p.slug) >= p.stock
   return <section className="wrap sec fresh" id="novedades"><h2>Recién llegados{IS_DEMO && <small className="prov">Selección provisoria</small>}</h2>
     <div className={rest.length ? 'fresh-grid' : 'fresh-grid solo'}><article className="fresh-hot"><Link to={`/producto/${hot.slug}`} className="fresh-pic" tabIndex={-1} aria-hidden="true"><Photo p={hot} /></Link>
       <div><p className="brand">{hot.brand}</p><h3><Link to={`/producto/${hot.slug}`}>{hot.name}</Link></h3>{hot.description && <p className="fresh-desc">{hot.description}</p>}<NewPrice p={hot} />{hot.price_retail != null && sum.tier === 1 && <p className="fresh-may">Desde 3 perfumes, <b>{money(unitPrice(hot, 2)!)}</b></p>}<Avail p={hot} />

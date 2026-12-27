@@ -21,7 +21,10 @@ export const buyable = (p: Product) => p.active && p.price_retail != null && p.s
 /** Reduce y pasa a WebP antes de subir. */
 export async function shrink(file: File, max = 1400): Promise<Blob> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Usá una imagen JPG, PNG o WebP.')
-  const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas')
+  if (file.size > 20e6) throw new Error('La imagen supera los 20 MB.')
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('Ese archivo no es una imagen válida.') }), k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas')
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
-  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen.')), 'image/webp', .85))
+  // Se vuelve a dibujar, así que no viajan ni la ubicación ni otros datos de la foto. Safari no genera WebP: ahí se usa JPG.
+  const as = (t: string) => new Promise<Blob | null>(ok => c.toBlob(ok, t, .85)); let b = await as('image/webp'); if (b?.type !== 'image/webp') b = await as('image/jpeg')
+  if (!b) throw new Error('No se pudo procesar la imagen.'); return b
 }

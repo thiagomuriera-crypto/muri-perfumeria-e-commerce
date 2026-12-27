@@ -10,7 +10,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | | |
 |---|---|
 | `npm install` / `npm run dev` | desarrollo |
-| `npm test` | escalas, mensaje e importador |
+| `npm test` | escalas, mensaje, reglas de productos, importador, respaldo y configuración |
 | `npm run test:db` | migración, permisos, stock y concurrencia en un Postgres local descartable |
 | `node tests/portada.cjs` | encabezado, banners y beneficios de 320 a 1920 px (Playwright, con la web servida en `localhost:4173`) |
 | `node tests/tarjetas.cjs` | categorías, marcas, tarjetas y carrusel de 320 a 1920 px (igual que la anterior) |
@@ -19,6 +19,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y su carga desde el panel (igual que las anteriores) |
 | `node tests/catalogo.cjs` | buscador, filtros, orden, estados de stock y fichas en siete anchos (igual que las anteriores) |
 | `node tests/carrito.cjs` | carrito y pedido de prueba: escalones, cantidades, vaciado, cambios de stock y precio, y que nada tape precios ni botones (igual que las anteriores) |
+| `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos (igual que las anteriores) |
 | `node tests/produccion.cjs` | compila aparte el modo real con una base simulada: nada pendiente, vacío ni sin destinatario a la vista (no necesita servidor ni cuentas) |
 | `npm run build` | versión para Netlify, con una página HTML por perfume |
 | `npm run build:preview` | vista previa autocontenida |
@@ -28,7 +29,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 2. Aplicar `supabase/migrations/0001_muri.sql` y luego `supabase/seed.sql`.
 3. En Authentication: desactivar el registro público, crear el usuario del dueño y activar MFA si está disponible.
 4. `insert into public.admins (user_id) values ('<uuid del usuario>');`
-5. En Netlify: cargar las variables de `.env.example`. La clave secreta (`service_role`) no se usa nunca.
+5. En Netlify: cargar las variables de `.env.example`. La clave secreta (`service_role`) no se usa nunca. Con `MURI_REAL=1` (ya está en `netlify.toml`) la compilación falla si falta algo: así no se publica la demostración por error.
 6. En el panel: WhatsApp, precio desde 6 unidades, stock, fotos, enlaces.
 Las páginas por perfume para buscadores se generan al compilar: volver a publicar después de cambios grandes de catálogo.
 

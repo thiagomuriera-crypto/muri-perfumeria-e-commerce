@@ -4,6 +4,7 @@ import logo from '../logo-paths.json'
 import { IS_DEMO } from '../lib/api.ts'
 import { TIERS, nextStep, tierFor, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
+import { realPhoto } from '../lib/products.ts'
 import type { Product } from '../lib/types.ts'
 import { waOk } from '../lib/content.ts'
 import { asset, availability, buyable, money, title, waLink } from '../lib/util.ts'
@@ -43,7 +44,7 @@ export function useWa() {
 const FLASK = 12
 export const flask = (p: Product) => { let h = 11228; for (const c of p.slug) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `img/frasco-${String(((h ^ (h >>> 15)) >>> 0) % FLASK + 1).padStart(2, '0')}.webp` }
 export const photo = (p: Product) => p.images[0] ?? flask(p)
-export const Photo = ({ p, src, eager }: { p: Product; src?: string; eager?: boolean }) => <><img src={asset(src ?? photo(p))} alt={p.images.length ? title(p) : `Imagen ilustrativa, no es el envase de ${title(p)}`} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" />{!p.images.length && <small className="illus">Imagen ilustrativa</small>}</>
+export const Photo = ({ p, src, eager }: { p: Product; src?: string; eager?: boolean }) => <><img src={asset(src ?? photo(p))} alt={realPhoto(p) ? title(p) : `Imagen ilustrativa, no es el envase de ${title(p)}`} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" />{!realPhoto(p) && <small className="illus">Imagen ilustrativa</small>}</>
 
 export function Qty({ value, onChange, max, label }: { value: number; onChange: (n: number) => void; max?: number | null; label: string }) {
   const [blank, setBlank] = useState(false) // vaciar el campo para escribir otro número no quita el perfume

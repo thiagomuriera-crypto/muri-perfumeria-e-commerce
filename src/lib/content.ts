@@ -1,4 +1,5 @@
 // Reglas del contenido editable: qué se puede guardar y qué se muestra. Nada sin confirmar llega a la tienda.
+import { imageOk } from './products.ts'
 import type { Content } from './types.ts'
 export const ZONE = 'Remedios de Escalada, Lanús, Buenos Aires'
 /** El mapa muestra solo la zona: si alguien carga una dirección con altura, se usa la localidad. */
@@ -22,6 +23,13 @@ export function contentError<K extends keyof Content>(key: K, value: Content[K])
     if (!t.text.trim() && !t.image) return `${who}: falta el texto o la captura.`
     if (PRIVATE.test(`${t.name} ${t.text} ${t.source}`)) return `${who}: sacá teléfonos y correos antes de publicarlo.`
   }
+  if (key === 'banners') for (const b of value as Content['banners']) {
+    if (!b.title.trim() || !b.image) return 'Banners: cada uno necesita título e imagen.'
+    if (b.buttons.some(x => !x.label.trim() || !/^\/([^/\\]|$)/.test(x.to))) return `${b.title}: el botón necesita texto y un enlace interno que empiece con /, por ejemplo /catalogo.`
+  }
+  if (key === 'faqs' && (value as Content['faqs']).some(f => !f.q.trim() || !f.a.trim())) return 'Preguntas: cada una necesita pregunta y respuesta.'
+  if (key === 'stats' && (value as Content['stats']).some(f => !f.value.trim() || !f.label.trim())) return 'Estadísticas: cada una necesita el dato y qué mide.'
+  const pics: string[] = []; JSON.stringify(value, (k, v) => { if (/^image|_photo$/.test(k) && typeof v === 'string' && v) pics.push(v); return v }); if (!pics.every(imageOk)) return 'Hay una imagen que no se subió desde el panel.'
   if (key === 'home') {
     const h = value as Content['home']
     for (const m of h.media ?? []) { if (!m.image) return 'Negocio, videos y despachos: cada elemento necesita una imagen.'; const e = link(m.url, m.label || 'Video'); if (e) return e }

@@ -7,7 +7,8 @@ export const DELIVERY: { k: Delivery; name: string; place?: string; hint: string
   { k: 'envio', name: 'Envío', place: 'Localidad y provincia', hint: 'A todo el país. La dirección completa la pedimos después, por WhatsApp.', next: ', el transporte y el costo del envío' },
   { k: 'dia', name: 'En el día', place: 'Barrio o localidad', hint: 'Solo si te confirmamos cobertura en tu zona.', next: ', la cobertura en tu zona y el costo de la entrega' }
 ]
-const tidy = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 80)
+// Los caracteres invisibles o que invierten el texto podrían disfrazar el mensaje: se quitan, igual que en la base.
+const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/[\u0001-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim().slice(0, 80)
 export const cleanInfo = (i: OrderInfo): OrderInfo => ({ name: tidy(i.name), delivery: i.delivery, place: DELIVERY.find(d => d.k === i.delivery)?.place ? tidy(i.place) : '' })
 export type InfoErrors = Partial<Record<keyof OrderInfo, string>>
 export function infoErrors(raw: OrderInfo): InfoErrors {

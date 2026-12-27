@@ -183,3 +183,6 @@ html:has(.order-bar){scroll-padding-top:156px}:has(.order-bar) .gallery{top:140p
 @media(max-width:760px){html:has(.order-bar){scroll-padding-top:106px}.order-bar{font-size:13.5px;gap:9px}.order-bar .pips{gap:3px}.order-bar .pips i{width:6px;height:6px}.order-bar .extra{display:none}.cart-foot{padding-block:10px max(12px,env(safe-area-inset-bottom));gap:9px}.cart-foot .total{font-size:23px}}
 @media(max-width:480px){.lines li{grid-template-columns:72px 1fr}.sub{grid-column:2;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;margin-top:-6px}.cart .arc{padding-bottom:10px}.cart .arc svg{max-width:220px}}
 @media(max-width:374px){.order-bar .pips{display:none}.cart-foot .total small{display:block;margin:0}.cart-foot .total dt{line-height:1.1}.cart-foot dd{white-space:nowrap}.drawer-head h2{font-size:21px}.drawer-head small{font-size:14px;margin-left:7px}}
+/* El último perfume y sus botones quedan siempre por encima del pie. Con poca altura (teclado abierto o celular acostado) se desplaza todo junto. */
+.cart-scroll{padding-bottom:36px;scroll-padding-bottom:36px;min-height:0}
+@media(max-height:560px){.cart{overflow-y:auto}.cart-scroll{flex:none;overflow:visible}.cart-news{max-height:none}}

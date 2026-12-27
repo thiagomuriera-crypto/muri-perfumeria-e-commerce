@@ -12,9 +12,9 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Recién llegados y asesoramiento | aprobada | `6ce06c8` |
 | Confianza, envíos, zona, preguntas y pie | aprobada (textos ajustados en la etapa siguiente) | `a39d702` |
 | Catálogo y fichas | aprobada | `626f172` |
-| Carrito y pedido por WhatsApp | en revisión | misma rama y PR 1 |
-| Panel y seguridad | pendiente | |
-| Auditoría integral | pendiente | |
+| Carrito y pedido por WhatsApp | aprobada | `207bab5` |
+| Panel, persistencia y seguridad | en revisión | misma rama y PR 1 |
+| Auditoría final integral | pendiente | |
 
 ## Reglas que no se tocan sin el dueño
 - Precios, escala por total de unidades (1-2, 3-5, 6+), márgenes y stock.
@@ -45,12 +45,45 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Stock:** no se descuenta con el carrito ni con el mensaje; solo cuando el dueño confirma la venta.
 - **Migración:** se editó `0001_muri.sql` porque todavía no se aplicó en ninguna base. Agrega la entrega en el día y la localidad (`orders.place`), visible solo para el administrador.
 
+## Panel: cómo funciona
+- **Productos:** lista pensada para celular con precios por escalón, stock y publicación. Se guardan juntos o no se guarda ninguno. Un valor inválido se explica; nunca se corrige solo.
+- **Stock:** vacío = "a confirmar"; 0 = "sin stock". Son estados distintos en el panel, la tienda y la base.
+- **Identificador:** se crea una vez y no cambia al editar el nombre. No se admiten dos perfumes con la misma marca, nombre, contenido y concentración.
+- **Fotos:** se rotulan "Imagen ilustrativa" hasta marcar que son reales. Se vuelven a dibujar antes de subir, así que no viaja la ubicación.
+- **Ofertas:** exigen confirmar que son reales y están vigentes.
+- **Eliminar o despublicar:** un perfume que figura en un pedido no se elimina. Despublicado no se ve ni se compra, y conserva su historial.
+- **Dos pantallas a la vez:** cada cambio manda el valor que se veía. Si otro lo modificó (por ejemplo, una venta), se rechaza, se muestran los datos nuevos y se conserva el resto de lo escrito.
+- **Importar:** columnas a elección, vista previa con antes y después, errores por fila, confirmación y botón para deshacer. Las filas repetidas con datos distintos no se importan. Las columnas de costos, ganancias, proveedores o clientes quedan bloqueadas y no se muestran.
+- **Respaldo:** se descarga y recupera desde el panel. No incluye costos, pedidos ni clientes. El stock vuelve solo si se pide.
+- **Pedidos:** pendiente, confirmado y cancelado. Confirmar descuenta una vez; deshacer o cancelar una venta pide confirmación y devuelve una vez. El pedido conserva nombres y precios del momento.
+- **Demostración y real no se mezclan:** la primera guarda en el navegador; la segunda, en la base, y no incluye el código ni el catálogo de la demostración.
+
+## Seguridad
+| Riesgo | Qué lo cubre |
+|---|---|
+| Entrar al panel sin permiso | Ingreso obligatorio en modo real y cuenta en `admins`. Ocultar el panel no alcanza: la base vuelve a verificar cada operación |
+| Leer pedidos o cambiar precios sin sesión | Permisos por fila (RLS) en todas las tablas. Sin sesión solo se lee lo publicado y se llama a `create_order` |
+| Escribir salteando el panel | Productos y pedidos no admiten escritura directa, ni del administrador: solo `save_products` y `set_order_status`, que validan permiso y datos |
+| Inyección y código en textos | Consultas con parámetros, textos escapados por React y política de contenido en `netlify.toml` |
+| Enlaces e imágenes peligrosos | Solo enlaces https o internos e imágenes propias, controlado en el panel y en la base |
+| Falsificación de solicitudes (CSRF) | La sesión viaja en un encabezado, no en cookies |
+| Abuso de pedidos | 8 por origen cada 10 minutos y 30 por minuto en total. Del origen se guarda una huella, que se borra con el siguiente pedido posterior a esos 10 minutos |
+| Claves | La clave secreta no se usa. La compilación se corta si detecta una |
+| Publicar la demostración por error | En Netlify, sin la configuración real completa, la compilación falla |
+
+Son verificaciones en local, con Postgres descartable y respuestas simuladas. **No equivalen a haber probado producción.**
+
+**Límites conocidos:** la sesión queda guardada en el navegador del dueño, por lo que conviene un dispositivo propio y doble factor. El freno por origen depende de los encabezados del servicio real y puede agrupar a personas con la misma conexión. El panel muestra los últimos 300 pedidos.
+
+## Privacidad: decisión pendiente
+Un pedido guarda nombre, modalidad y localidad; solo lo ve el administrador. No hay plazo de conservación ni borrado automático: lo tiene que definir el dueño, con el texto legal que corresponda.
+
 ## Pruebas
 Con `npm run build` y `dist` servido en `localhost:4173`:
 
 | Prueba | Cubre |
 |---|---|
-| `npm test` | precios, mensaje, importador y reglas del contenido |
+| `npm test` | precios, mensaje, reglas de productos, importador, respaldo, contenido y configuración |
 | `node tests/portada.cjs` | portada |
 | `node tests/tarjetas.cjs` | categorías, marcas y tarjetas |
 | `node tests/mayorista.cjs` | armador y cómo comprar |
@@ -58,9 +91,10 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y panel |
 | `node tests/catalogo.cjs` | buscador, filtros, orden, stock, fichas y siete anchos |
 | `node tests/carrito.cjs` | escalones, cantidades, vaciado, cambios de stock y precio, pedido de prueba, superposiciones en siete anchos |
+| `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos |
 | `node tests/recorrido.cjs [planilla.xlsx]` | compra completa y panel |
-| `node tests/produccion.cjs` | modo real con base simulada y la política de seguridad de `netlify.toml` (sin servidor) |
-| `npm run test:db` | base de datos, permisos y concurrencia (necesita Postgres) |
+| `node tests/produccion.cjs` | modo real con base simulada, ingreso, red caída, sesión vencida y la política de seguridad de `netlify.toml` (sin servidor) |
+| `npm run test:db` | base de datos: permisos, ataques sin sesión, validación y ventas simultáneas (necesita Postgres) |
 
 ## Lista de lanzamiento
 **Datos del dueño**
@@ -82,4 +116,8 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 - [ ] Base nueva y exclusiva, usuario del dueño y permisos (pasos en el README).
 - [ ] Publicación en Netlify, dominio y variables.
 - [ ] Probar el mapa de Google, la subida de imágenes y WhatsApp en la web publicada.
-- [ ] Probar en celulares reales.
+- [ ] Probar en celulares reales, incluida la subida de fotos.
+- [ ] Desactivar el registro público, activar doble factor y limitar los intentos de ingreso.
+- [ ] Limitar la política de contenido a la dirección exacta del proyecto (hoy admite `*.supabase.co`).
+- [ ] Repetir los ataques simulados contra la base real antes de abrir, y comprobar el freno por origen.
+- [ ] Verificar los respaldos automáticos de la base contratada.

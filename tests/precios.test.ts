@@ -2,6 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'
 import { nextStep, tierFor, totals, unitPrice } from '../src/lib/pricing.ts'
 import { infoErrors, orderMessage } from '../src/lib/checkout.ts'
 import { parseRows, plan } from '../src/lib/importer.ts'
+import { EMPTY } from '../src/lib/products.ts'
 import type { Product } from '../src/lib/types.ts'
 const p = (r: number, w: number | null, a: number | null, o: number | null = null) => ({ price_retail: r, price_wholesale: w, price_advanced: a, offer_price: o })
 test('escalas', () => assert.deepEqual([1, 2, 3, 5, 6, 40].map(tierFor), [1, 1, 2, 2, 3, 3]))
@@ -21,6 +22,6 @@ test('datos mínimos de entrega', () => { const e = (name: string, delivery: '' 
 test('cruces de escalón con modelos distintos', () => { const A = p(100, 85, 80), B = p(200, 170, 160), t = (a: number, b: number) => { const x = totals([{ product: A, qty: a }, { product: B, qty: b }]); return [x.tier, x.total, x.savings] }; assert.deepEqual([t(1, 1), t(1, 2), t(1, 1)], [[1, 300, 0], [2, 425, 75], [1, 300, 0]]); assert.deepEqual([t(3, 2), t(3, 3), t(3, 2)], [[2, 595, 105], [3, 720, 180], [2, 595, 105]]) })
 test('importa el Excel de costos sin leer costos y avisa duplicados', () => {
   const rows = [['GESTIÓN'], ['PRODUCTO', 'COSTO COMPRA USD', 'PRECIO MINORISTA', 'PRECIO MAYORISTA', 'STOCK'], ['Lattafa Khamrah 100ml', 1, 63049, 53550, 4], ['Hawas ice', 1, 2000, 1500, ''], ['Hawas ice', 1, 3000, 2500, ''], ['Lattafa Nuevo 100ml', 1, 1000, 2000, '']]
-  const cur = [{ slug: 'lattafa-khamrah', import_key: 'lattafa-khamrah-100ml', stock: null, price_retail: 1, price_wholesale: 1, price_advanced: null, offer_price: null } as Product]
-  const r = plan(parseRows(rows), cur, true); assert.equal(r.update.length, 1); assert.equal(r.update[0].price_retail, 63000); assert.equal(r.update[0].stock, 4); assert.equal(r.create.length, 1); assert.equal(r.create[0].stock, null); assert.equal(r.issues.length, 2); assert.ok(!JSON.stringify(r).includes('COSTO'))
+  const cur = [{ ...EMPTY, brand: 'Lattafa', name: 'Khamrah', slug: 'lattafa-khamrah', import_key: 'lattafa-khamrah-100ml', stock: null, price_retail: 1, price_wholesale: 1, price_advanced: null, offer_price: null } as Product]
+  const r = plan(parseRows(rows), cur, true); assert.equal(r.update.length, 1); assert.equal(r.update[0].p.price_retail, 63000); assert.equal(r.update[0].p.stock, 4); assert.equal(r.create.length, 0); assert.equal(r.issues.length, 2); assert.match(r.issues[0], /repetido con datos distintos/); assert.ok(!JSON.stringify(r).includes('COSTO'))
 })

@@ -60,7 +60,7 @@ export function Cart() {
         {error && <p className="error" role="alert">{error}</p>}
         {step === 1 ? <button key="seguir" type="button" className="btn wide" onClick={() => setStep(2)} disabled={!wa.on}>{off || 'Elegir entrega'}</button>
           : <button key="fin" className="btn wide" form="checkout" disabled={busy || !wa.on}>{!IS_DEMO && <WaIcon />}{off || (busy ? 'Verificando…' : IS_DEMO ? 'Ver el mensaje de prueba' : 'Finalizar pedido por WhatsApp')}</button>}
-        <p className="hint">{IS_DEMO && step === 2 ? <b>Versión de prueba: no se envía ningún pedido.</b> : 'Son los perfumes, sin el costo de entrega. Sujeto a confirmación de stock.'}</p></div></>}
+        <p className="hint">El total es solo de los perfumes: el envío se coordina aparte. Sujeto a confirmación de stock.{IS_DEMO && step === 2 && <b> Versión de prueba: no se envía ningún pedido.</b>}</p></div></>}
   </div></dialog>
   <dialog className="confirm" {...sure} role="alertdialog" aria-labelledby="sure-title" aria-describedby="sure-text"><h2 id="sure-title">¿Vaciar el pedido?</h2><p id="sure-text">Vas a quitar {plural(sum.units)} del carrito. No se puede deshacer.</p><div className="row"><button className="btn ghost" autoFocus onClick={() => setAsk(false)}>Conservar</button><button className="btn" onClick={empty}>Vaciar</button></div></dialog></>
 }
