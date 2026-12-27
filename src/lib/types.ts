@@ -15,7 +15,7 @@ export interface Content {
   faqs: { q: string; a: string }[]
   testimonials: { name: string; text: string; image: string; source: string }[]
   stats: { value: string; label: string }[]
-  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string }[] }
+  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string }[]; /** Orden de los recién llegados (slugs). */ new_order?: string[] }
 }
 export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
 export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }

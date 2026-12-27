@@ -16,6 +16,8 @@ export function orderMessage(o: OrderResult, name: string, delivery: string) {
     ...(DELIVERY[delivery] ? [DELIVERY[delivery]] : []), 'Quiero coordinar el pago y la entrega.'].join('\n')
 }
 export const availability = (p: Product) => p.price_retail == null ? { k: 'ask', t: 'Consultar precio' } : p.stock == null ? { k: 'tbc', t: 'Stock a confirmar' } : p.stock === 0 ? { k: 'out', t: 'Sin stock' } : p.stock <= 3 ? { k: 'low', t: p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades` } : { k: 'in', t: 'Disponible' }
+/** Recién llegados en el orden del panel; los que todavía no se ordenaron van al final. */
+export const newest = <T extends Pick<Product, 'slug' | 'is_new'>>(list: T[], order: string[] = []) => { const at = (p: T) => { const i = order.indexOf(p.slug); return i < 0 ? order.length : i }; return list.filter(p => p.is_new).sort((a, b) => at(a) - at(b)) }
 export const buyable = (p: Product) => p.active && p.price_retail != null && p.stock !== 0
 /** Reduce y pasa a WebP antes de subir. */
 export async function shrink(file: File, max = 1400): Promise<Blob> {

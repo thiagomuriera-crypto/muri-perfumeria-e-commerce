@@ -15,6 +15,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `node tests/portada.cjs` | encabezado, banners y beneficios de 320 a 1920 px (Playwright, con la web servida en `localhost:4173`) |
 | `node tests/tarjetas.cjs` | categorías, marcas, tarjetas y carrusel de 320 a 1920 px (igual que la anterior) |
 | `node tests/mayorista.cjs` | armador de combinaciones y cómo comprar (igual que las anteriores) |
+| `node tests/novedades.cjs` | recién llegados, su orden en el panel y el asesoramiento (igual que las anteriores) |
 | `npm run build` | versión para Netlify, con una página HTML por perfume |
 | `npm run build:preview` | vista previa autocontenida |
 

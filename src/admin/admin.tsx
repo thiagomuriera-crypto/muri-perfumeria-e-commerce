@@ -7,7 +7,7 @@ import { EMPTY, parseCsv, parseRows, plan, priceError } from '../lib/importer.ts
 import { tierName } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { Category, Content, Order, OrderStatus, Product } from '../lib/types.ts'
-import { asset, money, norm, plural, slugify, title } from '../lib/util.ts'
+import { asset, money, newest, norm, plural, slugify, title } from '../lib/util.ts'
 
 type Run = (f: () => Promise<unknown>, ok?: string) => Promise<boolean>
 type Data = { products: Product[]; categories: Category[]; content: Content }
@@ -30,7 +30,7 @@ function Panel({ out }: { out: () => void }) {
   const run: Run = async (f, ok) => { setErr(''); try { await f(); await load(); if (ok) toast(ok); return true } catch (e) { setErr(errorText(e)); scrollTo({ top: 0, behavior: 'smooth' }); return false } }
   return <div className="adm"><nav className="adm-side" aria-label="Panel"><Logo />{TABS.map(t => <button key={t} className={t === tab ? 'on' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => { setTab(t); setErr('') }}>{t}{t === 'Pedidos' && orders.some(o => o.status === 'pendiente') ? ` (${orders.filter(o => o.status === 'pendiente').length})` : ''}</button>)}<span className="sp" /><Link to="/">Ver la tienda</Link>{!IS_DEMO && <button onClick={out}>Cerrar sesión</button>}</nav>
     <main className="adm-main">{IS_DEMO && <div className="adm-demo"><span><b>Panel de demostración.</b> Funciona de verdad, pero guarda solo en este navegador y no pide contraseña. Con la base conectada se guarda para todos y exige ingresar.</span><button className="btn ghost small" onClick={() => { resetDemo(); run(async () => { }, 'Datos iniciales restaurados.') }}>Restaurar datos iniciales</button></div>}
-      {err && <p className="error" role="alert" style={{ marginBottom: 16 }}>{err}</p>}{!data ? <div className="boot"><i className="spin" /></div> : tab === 'Pedidos' ? <Orders list={orders} products={data.products} run={run} /> : tab === 'Productos' ? <Products data={data} run={run} /> : tab === 'Importar' ? <Import data={data} run={run} /> : tab === 'Categorías' ? <Cats data={data} run={run} /> : <ContentTab c={data.content} run={run} />}</main>
+      {err && <p className="error" role="alert" style={{ marginBottom: 16 }}>{err}</p>}{!data ? <div className="boot"><i className="spin" /></div> : tab === 'Pedidos' ? <Orders list={orders} products={data.products} run={run} /> : tab === 'Productos' ? <Products data={data} run={run} /> : tab === 'Importar' ? <Import data={data} run={run} /> : tab === 'Categorías' ? <Cats data={data} run={run} /> : <ContentTab c={data.content} products={data.products} run={run} />}</main>
     <div className="toasts" role="status">{toasts.map(t => <div key={t.id} className="toast">{t.text}</div>)}</div></div>
 }
 const ST: OrderStatus[] = ['pendiente', 'confirmado', 'cancelado'], DEL: Record<string, string> = { envio: 'envío', retiro: 'retiro', coordinar: 'entrega a coordinar' }
@@ -112,9 +112,18 @@ function Fields({ f, v, on }: { f: Field[]; v: Obj; on: (v: Obj) => void }) {
 function ListEd({ f, v, on, max = 40 }: { f: Field[]; v: Obj[]; on: (v: Obj[]) => void; max?: number }) {
   return <div>{v.map((x, i) => <div className="item" key={i}><div className="item-h"><b>{i + 1}</b><span className="row">{i > 0 && <button type="button" className="link" onClick={() => { const n = [...v];[n[i - 1], n[i]] = [n[i], n[i - 1]]; on(n) }}>Subir</button>}<button type="button" className="ico" aria-label="Eliminar" onClick={() => on(v.filter((_, j) => j !== i))}><Icon n="trash" /></button></span></div><Fields f={f} v={x} on={y => on(v.map((z, j) => j === i ? y : z))} /></div>)}{v.length < max && <button type="button" className="btn ghost small" onClick={() => on([...v, blank(f)])}><Icon n="plus" />Agregar</button>}</div>
 }
-function ContentTab({ c, run }: { c: Content; run: Run }) {
-  const [k, setK] = useState<keyof Content>('settings'), s = SCHEMA.find(x => x.key === k)!
-  return <><h1>Contenido</h1><div className="adm-bar chips">{SCHEMA.map(x => <button key={x.key} className={'chip ' + (x.key === k ? 'on' : '')} onClick={() => setK(x.key)}>{x.name}</button>)}</div><ContentForm key={k} s={s} init={c[k]} run={run} /></>
+/** Elegir y ordenar los recién llegados. La marca "Novedad" vive en cada perfume; el orden, en el contenido de la página principal. */
+function NewOrder({ c, products, run }: { c: Content; products: Product[]; run: Run }) {
+  const [l, setL] = useState(() => newest(products, c.home.new_order).map(p => p.slug)), by = new Map(products.map(p => [p.slug, p]))
+  const move = (i: number, d: number) => setL(v => { const n = [...v];[n[i], n[i + d]] = [n[i + d], n[i]]; return n })
+  const save = () => run(async () => { const a = await api(), ch = products.filter(p => p.is_new !== l.includes(p.slug)).map(p => ({ ...p, is_new: l.includes(p.slug) })); if (ch.length) await a.saveProducts(ch); await a.saveContent('home', { ...c.home, new_order: l.filter(s => by.get(s)?.active) }) }, 'Recién llegados guardados.')
+  return <div className="box"><p className="hint" style={{ textAlign: 'left', margin: '0 0 14px' }}>El primero sale grande y los cinco siguientes en la lista. El resto se ve en "Ver novedades". Si no hay ninguno visible, la sección no aparece.</p>
+    <ol className="new-order">{l.map((s, i) => { const p = by.get(s)!; return <li key={s}><b>{i + 1}</b><img src={asset(p.images[0] ?? flask(p))} alt="" /><span>{title(p)}{!p.active && <small> (oculto)</small>}</span><button className="link" disabled={!i} aria-label={`Subir ${title(p)}`} onClick={() => move(i, -1)}>Subir</button><button className="link" disabled={i === l.length - 1} aria-label={`Bajar ${title(p)}`} onClick={() => move(i, 1)}>Bajar</button><button className="ico" aria-label={`Quitar ${title(p)}`} onClick={() => setL(l.filter(x => x !== s))}><Icon n="trash" /></button></li> })}</ol>
+    <div className="adm-bar"><select aria-label="Sumar un perfume" value="" onChange={e => e.target.value && setL([...l, e.target.value])}><option value="">Sumar un perfume…</option>{products.filter(p => !l.includes(p.slug)).sort((a, b) => title(a).localeCompare(title(b))).map(p => <option key={p.slug} value={p.slug}>{title(p)}</option>)}</select></div><button className="btn" onClick={save}>Guardar recién llegados</button></div>
+}
+function ContentTab({ c, products, run }: { c: Content; products: Product[]; run: Run }) {
+  const [k, setK] = useState<keyof Content | 'nuevos'>('settings'), s = SCHEMA.find(x => x.key === k)
+  return <><h1>Contenido</h1><div className="adm-bar chips">{SCHEMA.map(x => <button key={x.key} className={'chip ' + (x.key === k ? 'on' : '')} onClick={() => setK(x.key)}>{x.name}</button>)}<button className={'chip ' + (k === 'nuevos' ? 'on' : '')} onClick={() => setK('nuevos')}>Recién llegados</button></div>{s ? <ContentForm key={k} s={s} init={c[s.key]} run={run} /> : <NewOrder c={c} products={products} run={run} />}</>
 }
 function ContentForm({ s, init, run }: { s: typeof SCHEMA[number]; init: unknown; run: Run }) {
   const [v, setV] = useState(init)

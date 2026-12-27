@@ -4,14 +4,14 @@ import { Card, Icon, WaButton, useDialog } from '../components/ui.tsx'
 import { unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { Product } from '../lib/types.ts'
-import { availability, norm, plural } from '../lib/util.ts'
+import { availability, newest, norm, plural } from '../lib/util.ts'
 import { useMeta } from './product.tsx'
 const GENDER: Record<string, string> = { femenino: 'Femenino', masculino: 'Masculino', unisex: 'Unisex' }, AV: Record<string, string> = { in: 'Disponible', low: 'Últimas unidades', tbc: 'Stock a confirmar', out: 'Sin stock', ask: 'Consultar precio' }
-const PRICE: [string, string, (n: number) => boolean][] = [['a', 'Hasta $50.000', n => n <= 50000], ['b', '$50.000 a $65.000', n => n > 50000 && n <= 65000], ['c', '$65.000 a $90.000', n => n > 65000 && n <= 90000], ['d', 'Más de $90.000', n => n > 90000]]
+export const PRICE: [string, string, (n: number) => boolean][] = [['a', 'Hasta $50.000', n => n <= 50000], ['b', '$50.000 a $65.000', n => n > 50000 && n <= 65000], ['c', '$65.000 a $90.000', n => n > 65000 && n <= 90000], ['d', 'Más de $90.000', n => n > 90000]]
 const VIEW: Record<string, [string, (p: Product) => boolean]> = { vendidos: ['Más vendidos', p => p.bestseller], nuevos: ['Nuevos ingresos', p => p.is_new], ofertas: ['Ofertas', p => p.offer_price != null], destacados: ['Destacados', p => p.featured] }
 const getters: Record<string, (p: Product) => string | null> = { cat: p => p.category, marca: p => p.brand, genero: p => p.gender, familia: p => p.family, conc: p => p.concentration, disp: p => availability(p).k, precio: p => p.price_retail == null ? null : PRICE.find(x => x[2](unitPrice(p, 1)!))![0] }
 export function Catalog() {
-  const { products, categories } = useStore(), [sp, setSp] = useSearchParams(), [shown, setShown] = useState(24), [open, setOpen] = useState(false), d = useDialog(open, () => setOpen(false))
+  const { products, categories, content } = useStore(), [sp, setSp] = useSearchParams(), [shown, setShown] = useState(24), [open, setOpen] = useState(false), d = useDialog(open, () => setOpen(false))
   const q = sp.get('q') ?? '', view = VIEW[sp.get('ver') ?? ''], sort = sp.get('orden') ?? 'rel'
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setShown(24); setSp(n, { replace: true, preventScrollReset: true }) }
   const sel = (k: string) => sp.getAll(k), flip = (k: string, v: string) => { const n = new URLSearchParams(sp), cur = sel(k); n.delete(k); (cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]).forEach(x => n.append(k, x)); setShown(24); setSp(n, { replace: true }) }
@@ -19,7 +19,7 @@ export function Catalog() {
   const pass = (p: Product, skip?: string) => Object.entries(getters).every(([k, g]) => k === skip || !sel(k).length || sel(k).includes(g(p) ?? ''))
   const price = (p: Product) => unitPrice(p, 1), cmp: Record<string, (a: Product, b: Product) => number> = {
     rel: (a, b) => +(b.price_retail != null) - +(a.price_retail != null) || +b.featured - +a.featured || +b.bestseller - +a.bestseller, menor: (a, b) => (price(a) ?? 1e9) - (price(b) ?? 1e9), mayor: (a, b) => (price(b) ?? 0) - (price(a) ?? 0), nuevos: (a, b) => +b.is_new - +a.is_new || (b.created_at ?? '').localeCompare(a.created_at ?? ''), vendidos: (a, b) => +b.bestseller - +a.bestseller }
-  const list = base.filter(p => pass(p)).sort(cmp[sort] ?? cmp.rel), cat = sel('cat').length === 1 ? categories.find(c => c.slug === sel('cat')[0])?.name : null, brand = sel('marca').length === 1 ? sel('marca')[0] : null
+  const found = base.filter(p => pass(p)), list = sp.get('ver') === 'nuevos' && sort === 'rel' ? newest(found, content.home.new_order) : found.sort(cmp[sort] ?? cmp.rel), cat = sel('cat').length === 1 ? categories.find(c => c.slug === sel('cat')[0])?.name : null, brand = sel('marca').length === 1 ? sel('marca')[0] : null
   const h = q ? `Resultados para “${q}”` : view?.[0] ?? cat ?? brand ?? 'Todos los perfumes'; useMeta(`${h} | MURI Perfumería`, `${h}: perfumes originales con precio mayorista desde 3 unidades y envíos a todo el país.`)
   const active = Object.keys(getters).flatMap(k => sel(k).map(v => [k, v] as const)), label = (k: string, v: string) => k === 'cat' ? categories.find(c => c.slug === v)?.name ?? v : k === 'genero' ? GENDER[v] ?? v : k === 'disp' ? AV[v] : k === 'precio' ? PRICE.find(x => x[0] === v)?.[1] ?? v : v
   const group = (k: string, name: string, order?: string[]) => { const n = new Map<string, number>(); base.filter(p => pass(p, k)).forEach(p => { const v = getters[k](p); if (v) n.set(v, (n.get(v) ?? 0) + 1) }); sel(k).forEach(v => n.has(v) || n.set(v, 0)); const keys = order ? order.filter(x => n.has(x)) : [...n.keys()].sort(); return keys.length > 0 && <details key={k} open><summary>{name}<Icon n="plus" /></summary><div className="opts">{keys.map(v => <label key={v}><input type="checkbox" checked={sel(k).includes(v)} onChange={() => flip(k, v)} />{label(k, v)}<small>{n.get(v)}</small></label>)}</div></details> }

@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo } from '../components/ui.tsx'
+import { Avail, Card, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo } from '../components/ui.tsx'
 import { IS_DEMO, IS_PREVIEW } from '../lib/api.ts'
-import { tierFor, unitPrice } from '../lib/pricing.ts'
+import { tierFor, tierName, totals, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { Product } from '../lib/types.ts'
-import { asset, buyable, money, plural, safeUrl } from '../lib/util.ts'
+import { asset, buyable, money, newest, plural, safeUrl, title } from '../lib/util.ts'
+import { PRICE } from './catalog.tsx'
 import { useMeta } from './product.tsx'
 
 const SCALE = [['1 a 2', 'Minorista'], ['3 a 5', 'Mayorista'], ['6 o más', 'Mayorista avanzado']]
 function Hero() {
-  const { content: { banners }, products } = useStore(), box = useRef<HTMLDivElement>(null), [i, setI] = useState(0), [hold, setHold] = useState(false), n = banners.length
-  const [play, setPlay] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches), fresh = products.filter(p => p.is_new).slice(0, 3), run = play && !hold && n > 1
+  const { content: { banners, home }, products } = useStore(), box = useRef<HTMLDivElement>(null), [i, setI] = useState(0), [hold, setHold] = useState(false), n = banners.length
+  const [play, setPlay] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches), fresh = newest(products, home.new_order).slice(0, 3), run = play && !hold && n > 1
   const go = (k: number) => { const b = box.current; b?.scrollTo({ left: ((k + n) % n) * b.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, pick = (k: number) => { setPlay(false); go(k) }
   // Solo avanza por su cuenta mientras el banner está a la vista; si la persona lo desliza o lo elige, deja de moverse.
   useEffect(() => { if (!run) return; const t = setInterval(() => { const b = box.current; if (b && !document.hidden && b.getBoundingClientRect().bottom > 160) go(i + 1) }, 7000); return () => clearInterval(t) }, [run, i])
@@ -29,37 +30,69 @@ function Hero() {
 const PERKS = [['seal', 'Perfumes originales', 'Árabes y de diseñador'], ['layers', 'Mayorista desde 3 unidades', 'Combinás modelos y marcas'], ['truck', 'Envíos a todo el país', 'O retiro en Zona Sur'], ['years', 'Más de 2 años de trayectoria', 'Atención personal']]
 
 function Simulator({ list }: { list: Product[] }) {
-  const { content: { home }, add, setCartOpen } = useStore(), [on, setOn] = useState(() => list.slice(0, 3).map(p => p.slug)), pick = list.filter(p => on.includes(p.slug)), u = pick.length, tier = tierFor(u)
+  const { content: { home }, add, setCartOpen, lines, sum } = useStore(), [on, setOn] = useState(() => list.slice(0, 3).map(p => p.slug)), pick = list.filter(p => on.includes(p.slug)), u = pick.length, tier = tierFor(u)
   const retail = pick.reduce((s, p) => s + p.price_retail!, 0), total = pick.reduce((s, p) => s + unitPrice(p, tier)!, 0)
+  // Lo que pasa de verdad si se agrega esta combinación al carrito que ya existe: cuenta el total de unidades.
+  const merged = new Map(lines.map(l => [l.product.slug, l])); pick.forEach(p => { const q = (merged.get(p.slug)?.qty ?? 0) + 1; merged.set(p.slug, { product: p, qty: p.stock == null ? q : Math.min(q, p.stock) }) }); const next = totals([...merged.values()])
   const toggle = (slug: string) => setOn(v => v.includes(slug) ? v.length > 1 ? v.filter(x => x !== slug) : v : [...v, slug])
   // El selector de cantidad suma el próximo perfume libre o saca el último elegido.
   const setU = (n: number) => { const k = Math.max(1, Math.min(list.length, n || 1)); setOn(v => k <= v.length ? v.slice(0, k) : [...v, ...list.map(p => p.slug).filter(x => !v.includes(x)).slice(0, k - v.length)]) }
   return <section className="wine sim" id="mayorista"><div className="wrap"><div className="sim-text"><h2>{home.wholesale_title}</h2><p>{home.wholesale_text}</p><TierArc units={u} /></div>
     <div className="sim-box"><div className="sim-head"><p><b>Probalo acá</b>Tocá los perfumes para sumarlos o sacarlos.</p><Qty value={u} onChange={setU} max={list.length} label="perfumes en el ejemplo" /></div>
-      <ul>{list.map(p => { const y = on.includes(p.slug); return <li key={p.slug}><button aria-pressed={y} onClick={() => toggle(p.slug)}><span className="sim-pic"><img src={asset(photo(p))} alt="" loading="lazy" width={160} height={192} /><Icon n={y ? 'check' : 'plus'} /></span><span>{p.name}</span><b>{y ? <Money v={unitPrice(p, tier)!} /> : money(p.price_retail!)}</b></button></li> })}</ul>
-      <dl aria-live="polite"><div><dt>Precio minorista</dt><dd className={total < retail ? 'cut' : ''}><Money v={retail} /></dd></div><div className={total < retail ? 'save' : ''}><dt>Ahorrás</dt><dd><Money v={retail - total} /></dd></div><div className="big"><dt>Pagás por {plural(u)}</dt><dd><Money v={total} /></dd></div></dl>
+      <p className="sim-tier" aria-live="polite"><b>Precio {tierName(tier).toLowerCase()}</b> por unidad</p>
+      <ul>{list.map(p => { const y = on.includes(p.slug); return <li key={p.slug}><button aria-pressed={y} onClick={() => toggle(p.slug)}><span className="sim-pic"><img src={asset(photo(p))} alt="" loading="lazy" width={160} height={192} /><Icon n={y ? 'check' : 'plus'} /></span><span>{p.name}</span><b><Money v={unitPrice(p, tier)!} /><small> c/u</small></b></button></li> })}</ul>
+      <dl aria-live="polite"><div><dt>A precio minorista</dt><dd className={total < retail ? 'cut' : ''}><Money v={retail} /></dd></div><div className={total < retail ? 'save' : ''}><dt>Ahorrás</dt><dd><Money v={retail - total} /></dd></div><div className="big"><dt>Pagás por {plural(u)}</dt><dd><Money v={total} /></dd></div></dl>
+      {sum.units > 0 && <p className="sim-cart" aria-live="polite"><Icon n="bag" /><span>Este ejemplo no incluye lo que ya tenés en el carrito ({plural(sum.units)}). Si {u === 1 ? 'lo' : 'los'} agregás, tu pedido queda en <b>{plural(next.units)} a precio {tierName(next.tier).toLowerCase()}: {money(next.total)}</b>.</span></p>}
       <button className="btn wide" onClick={() => { pick.forEach(p => add(p)); setCartOpen(true) }}>{u === 1 ? 'Agregar este perfume' : `Agregar estos ${u} perfumes`}</button>
       {IS_DEMO && <p className="sim-note">Fotos ilustrativas. Los precios desde 6 unidades son provisorios.</p>}</div></div></section>
 }
 const STEPS = [['Elegí tus perfumes', 'Combiná marcas y modelos como quieras.'], ['El precio baja solo', 'Con 3 pasás a mayorista. Con 6, a nuestro mejor precio.'], ['Envianos el pedido', 'Se arma un mensaje de WhatsApp con todo el detalle.'], ['Coordinamos pago y entrega', 'Verificamos la disponibilidad y te confirmamos la venta.']]
 const HowTo = () => <section className="how" id="como-comprar"><div className="wrap"><h2>Cómo comprar</h2><ol>{STEPS.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol><Link className="btn" to="/catalogo">Armá tu pedido</Link></div></section>
-const ASK: [string, string[]][] = [['Es para', ['mí', 'un regalo', 'revender']], ['Lo usaría', ['todos los días', 'de noche', 'en una ocasión especial']], ['Me gustan los perfumes', ['dulces', 'frescos', 'intensos', 'florales', 'no sé todavía']]]
+/** Precio de un recién llegado, con la tarifa que ya tiene el pedido en curso. */
+function NewPrice({ p }: { p: Product }) {
+  const { sum } = useStore(), now = unitPrice(p, sum.tier)
+  return now == null ? <span className="new-price">Consultar precio</span> : <span className="new-price"><Money v={now} /> <small>c/u</small>{now < p.price_retail! && <s>{money(p.price_retail!)}</s>}</span>
+}
+function Fresh({ list: [hot, ...rest] }: { list: Product[] }) {
+  const { add, qtyOf, sum } = useStore(), q = qtyOf(hot.slug), full = (p: Product) => p.stock != null && qtyOf(p.slug) >= p.stock
+  return <section className="wrap sec fresh" id="novedades"><h2>Recién llegados{IS_DEMO && <small className="prov">Selección provisoria</small>}</h2>
+    <div className={rest.length ? 'fresh-grid' : 'fresh-grid solo'}><article className="fresh-hot"><Link to={`/producto/${hot.slug}`} className="fresh-pic" tabIndex={-1} aria-hidden="true"><Photo p={hot} /></Link>
+      <div><p className="brand">{hot.brand}</p><h3><Link to={`/producto/${hot.slug}`}>{hot.name}</Link></h3>{hot.description && <p className="fresh-desc">{hot.description}</p>}<NewPrice p={hot} />{hot.price_retail != null && sum.tier === 1 && <p className="fresh-may">Desde 3 perfumes, <b>{money(unitPrice(hot, 2)!)}</b></p>}<Avail p={hot} />
+        {buyable(hot) ? <button className="btn small" disabled={full(hot)} onClick={e => add(hot, 1, e.currentTarget)}><Icon n="plus" />{q ? `Agregar otro (${q})` : 'Agregar'}</button> : <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(hot)}.`}>Consultar</WaButton>}</div></article>
+      {rest.length > 0 && <ul>{rest.slice(0, 5).map(p => { const n = qtyOf(p.slug); return <li key={p.slug}><Link to={`/producto/${p.slug}`}><span className="thumb"><Photo p={p} /></span><span className="fresh-name"><small>{p.brand}</small><b>{p.name}</b><Avail p={p} /></span><NewPrice p={p} /></Link>
+        {buyable(p) ? <button className={n ? 'plus on' : 'plus'} disabled={full(p)} onClick={e => add(p, 1, e.currentTarget)} aria-label={n ? `Agregar otro ${title(p)}, ya tenés ${n}` : `Agregar ${title(p)}`}>{n || <Icon n="plus" />}</button> : <WaButton className="plus ask" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}><span className="sr">Consultar por {title(p)}</span></WaButton>}</li> })}</ul>}</div>
+    <Link className="btn ghost" to="/catalogo?ver=nuevos">Ver novedades</Link></section>
+}
+const UNSURE = 'No sé', SKIP = 'Prefiero no decirlo'
+const ASK: { k: string; q: string; o: string[] }[] = [
+  { k: 'Para quién', q: '¿Para quién es?', o: ['Para mí', 'Para regalar', 'Para revender', UNSURE] },
+  { k: 'Ocasión', q: '¿Cuándo se usaría?', o: ['Todos los días', 'De noche', 'Ocasión especial', UNSURE] },
+  { k: 'Aroma', q: '¿Qué aromas te gustan?', o: ['Dulces', 'Frescos', 'Florales', 'Amaderados', 'Especiados', UNSURE] },
+  { k: 'Presupuesto', q: '¿Tenés un presupuesto?', o: [...PRICE.map(p => p[1]), SKIP] }]
 function Advice() {
-  const { content: { home } } = useStore(), [s, set] = useState<string[]>(['mí', 'todos los días', 'dulces'])
-  const msg = `Hola, MURI. Necesito ayuda para elegir. ${ASK.map(([k], i) => i === 2 && s[2] === 'no sé todavía' ? 'Todavía no sé qué tipo de perfume me gusta' : `${k} ${s[i]}`).join('. ')}. ¿Qué me recomiendan?`
-  return <section className="wrap advice" id="asesoramiento"><div><h2>{home.advice_title}</h2><p>{home.advice_text}</p>{ASK.map(([k, o], i) => <fieldset key={k}><legend>{k}…</legend>{o.map(x => <label key={x} className="chip"><input type="radio" name={'a' + i} checked={s[i] === x} onChange={() => set(v => v.map((y, j) => j === i ? x : y))} />{x}</label>)}</fieldset>)}</div>
-    <div className="chat"><p className="bubble" key={msg}>{msg}</p><WaButton text={msg}>Enviar esta consulta</WaButton></div></section>
+  const { content: { home, settings } } = useStore(), [a, setA] = useState<string[]>([]), [at, setAt] = useState(0), head = useRef<HTMLHeadingElement>(null), done = at >= ASK.length, step = ASK[at]
+  const go = (n: number) => { setAt(n); requestAnimationFrame(() => head.current?.focus({ preventScroll: true })) }
+  // Al cambiar una respuesta desde el resumen, las demás ya están: vuelve directo al resumen.
+  const choose = (x: string) => { const v = [...a]; v[at] = x; setA(v); const n = ASK.findIndex((_, i) => !v[i]); go(n < 0 ? ASK.length : n) }
+  const msg = ['Hola, MURI. Quiero que me ayuden a elegir.', '', ...ASK.flatMap(({ k }, i) => !a[i] || a[i] === SKIP ? [] : [`• ${k}: ${a[i] === UNSURE ? 'todavía no sé' : a[i].toLowerCase()}`]), '', '¿Qué me recomiendan?'].join('\n')
+  return <section className="wrap advice" id="asesoramiento"><div className="adv-text"><h2>{home.advice_title}</h2><p>{home.advice_text}</p></div>
+    <div className="adv-box"><div className="adv-top"><span>{done ? 'Tu consulta' : at === 3 ? 'Opcional, por perfume' : `Pregunta ${at + 1} de 3`}</span><span className="adv-pips" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={a[i] ? 'on' : i === at ? 'now' : ''}><Star /></i>)}</span></div>
+      <h3 ref={head} tabIndex={-1}>{done ? 'Esto es lo que nos contás' : step.q}</h3>
+      {done ? <><dl>{ASK.map(({ k }, i) => <div key={k}><dt>{k}</dt><dd>{a[i]}</dd><button className="link" onClick={() => go(i)} aria-label={`Cambiar ${k.toLowerCase()}`}>Cambiar</button></div>)}</dl>
+        <WaButton className="btn wide" text={msg}>Enviar por WhatsApp</WaButton><p className="hint">{IS_DEMO && !settings.whatsapp ? 'Demostración: falta cargar el número de WhatsApp, así que se abre sin destinatario.' : 'Te responde una persona. No guardamos tus respuestas.'}</p><button className="link adv-reset" onClick={() => { setA([]); go(0) }}>Empezar de nuevo</button></>
+        : <><div className="adv-opts" role="group" aria-label={step.q}>{step.o.map(x => <button key={x} className={a[at] === x ? 'on' : ''} aria-pressed={a[at] === x} onClick={() => choose(x)}>{x}{a[at] === x && <Icon n="check" />}</button>)}</div>
+          {at > 0 && <button className="link adv-back" onClick={() => go(at - 1)}><Icon n="left" />Volver</button>}</>}</div></section>
 }
 const Pic = ({ src, alt, label }: { src: string; alt: string; label: string }) => src ? <img src={asset(src)} alt={alt} loading="lazy" /> : <Pending>{label}</Pending>
 
 export function Home() {
   const { products, categories, content: { home, settings: s, stats, testimonials, faqs } } = useStore()
   useMeta('MURI Perfumería', 'Perfumes árabes y de diseñador originales. Precio mayorista desde 3 unidades combinando los que quieras. Envíos a todo el país.')
-  const best = products.filter(p => p.bestseller), fresh = products.filter(p => p.is_new), sim = [...best, ...products].filter((p, i, a) => a.indexOf(p) === i && buyable(p) && (p.price_retail ?? 0) > 0).slice(0, 6)
+  const best = products.filter(p => p.bestseller), fresh = newest(products, home.new_order), sim = [...best, ...products].filter((p, i, a) => a.indexOf(p) === i && buyable(p) && (p.price_retail ?? 0) > 0).slice(0, 6)
   const count = new Map<string, number>(); products.forEach(p => count.set(p.brand, (count.get(p.brand) ?? 0) + 1))
   // Las marcas y la categoría con más perfumes van primero.
   const brands = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), cats = categories.map((c, i) => ({ c, i, n: products.filter(p => p.category === c.slug).length })).sort((a, b) => b.n - a.n)
-  const [hot, ...rest] = fresh, ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
+  const ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
   const map = `https://www.google.com/maps?q=${encodeURIComponent(s.map_query)}&z=13&hl=es-419&output=embed`, mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.map_query)}`
   return <><Hero />
     <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{t}</b><span>{d}</span></li>)}</ul>
@@ -69,8 +102,7 @@ export function Home() {
       <Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}<Link className="rail-end" to="/catalogo"><Star /><b>Ver todo el catálogo</b>{plural(products.length)}</Link></Rail></section>}
     {sim.length >= 6 && <Simulator list={sim} />}
     <HowTo />
-    {hot && <section className="wrap sec fresh" id="novedades"><div className="head"><h2>Recién llegados</h2><Link to="/catalogo?ver=nuevos">Ver novedades</Link></div><div className="fresh-grid"><Link to={`/producto/${hot.slug}`} className="fresh-hot"><Photo p={hot} /><div><p>{hot.brand}</p><h3>{hot.name}</h3>{hot.description && <p>{hot.description}</p>}<b>{hot.price_retail ? money(unitPrice(hot, 1)!) : 'Consultar precio'}</b></div></Link>
-      <ul>{rest.slice(0, 5).map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}><span className="thumb"><Photo p={p} /></span><span><small>{p.brand}</small><b>{p.name}</b></span><em>{p.price_retail ? money(unitPrice(p, 1)!) : 'Consultar'}</em></Link></li>)}</ul></div></section>}
+    {fresh.length > 0 && <Fresh list={fresh} />}
     <Advice />
     <section className="about" id="nosotros"><div className="wrap"><div className="about-pics">{home.founder_photo || home.business_photo || IS_DEMO ? <><Pic src={home.founder_photo} alt="Fundador de MURI" label="Acá va la foto del fundador" /><Pic src={home.business_photo} alt="El depósito de MURI" label="Acá va una foto del negocio" /></> : <Logo full />}</div>
       <div><h2>{home.about_title}</h2><p>{home.about_text}</p><dl>{stats.map((x, i) => <div key={i}><dd>{x.value}</dd><dt>{x.label}</dt></div>)}</dl></div></div></section>

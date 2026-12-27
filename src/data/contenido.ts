@@ -20,7 +20,7 @@ export const CONTENT: Content = {
   home: { wholesale_title: 'Armá tu combinación. El precio baja solo.', wholesale_text: 'No hace falta repetir modelo ni ser revendedor: cuenta el total de perfumes de tu pedido.',
     advice_title: '¿No sabés cuál elegir?', advice_text: 'Contanos qué buscás y te recomendamos por WhatsApp, de persona a persona.',
     about_title: 'Una perfumería que se construye cliente por cliente.', about_text: 'Hace más de dos años que vendemos perfumes árabes y de diseñador, siempre originales. Preferimos que vuelvas antes que venderte de más: por eso te asesoramos en persona, te decimos qué hay y qué no, y te acompañamos hasta que tu perfume llega.',
-    founder_photo: '', business_photo: '', instagram_title: 'Aprendé de perfumes con nosotros', instagram_text: 'Novedades, comparaciones y consejos para elegir y usar mejor tus fragancias.', instagram_images: [] }
+    founder_photo: '', business_photo: '', instagram_title: 'Aprendé de perfumes con nosotros', instagram_text: 'Novedades, comparaciones y consejos para elegir y usar mejor tus fragancias.', instagram_images: [], new_order: [] }
 }
 /** Marcas provisorias, solo para el modo demostración. */
 export const DEMO = {
