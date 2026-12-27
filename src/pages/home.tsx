@@ -50,13 +50,17 @@ export function Home() {
   const { products, categories, content: { home, settings: s, stats, testimonials, faqs } } = useStore()
   useMeta('MURI Perfumería', 'Perfumes árabes y de diseñador originales. Precio mayorista desde 3 unidades combinando los que quieras. Envíos a todo el país.')
   const best = products.filter(p => p.bestseller), fresh = products.filter(p => p.is_new), sim = [...best, ...products].filter((p, i, a) => a.indexOf(p) === i && buyable(p) && (p.price_retail ?? 0) > 0).slice(0, 6)
-  const brands = [...new Set(products.map(p => p.brand))].sort(), [hot, ...rest] = fresh, ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
+  const count = new Map<string, number>(); products.forEach(p => count.set(p.brand, (count.get(p.brand) ?? 0) + 1))
+  // Las marcas y la categoría con más perfumes van primero.
+  const brands = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), cats = categories.map((c, i) => ({ c, i, n: products.filter(p => p.category === c.slug).length })).sort((a, b) => b.n - a.n)
+  const [hot, ...rest] = fresh, ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
   const map = `https://www.google.com/maps?q=${encodeURIComponent(s.map_query)}&z=13&hl=es-419&output=embed`, mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.map_query)}`
   return <><Hero />
     <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{t}</b><span>{d}</span></li>)}</ul>
-    <section className="cats" aria-label="Categorías">{categories.map((c, i) => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`} className={i % 2 ? 'cat' : 'cat dark'}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><span><b>{c.name}</b>Ver {plural(products.filter(p => p.category === c.slug).length)}</span></Link>)}</section>
-    <div className="brands" aria-label="Marcas">{brands.map(b => <Link key={b} to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}</Link>)}</div>
-    {best.length > 0 && <section className="wrap sec"><div className="head"><h2>Los más elegidos</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div><Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}</Rail></section>}
+    <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link>)}</section>
+    <section className="brands" aria-labelledby="t-marcas"><div className="wrap"><h2 id="t-marcas">Comprá por marca</h2><ul>{brands.map(([b, n]) => <li key={b}><Link to={`/catalogo?marca=${encodeURIComponent(b)}`} aria-label={`${b}, ${plural(n)}`}>{b}<small>{n}</small></Link></li>)}</ul></div></section>
+    {best.length > 0 && <section className="wrap sec" id="mas-elegidos"><div className="head"><h2>Los más elegidos{IS_DEMO && <small>Selección provisoria</small>}</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div>
+      <Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}<Link className="rail-end" to="/catalogo"><Star /><b>Ver todo el catálogo</b>{plural(products.length)}</Link></Rail></section>}
     {sim.length >= 6 && <Simulator list={sim} />}
     {hot && <section className="wrap sec fresh" id="novedades"><div className="head"><h2>Recién llegados</h2><Link to="/catalogo?ver=nuevos">Ver novedades</Link></div><div className="fresh-grid"><Link to={`/producto/${hot.slug}`} className="fresh-hot"><Photo p={hot} /><div><p>{hot.brand}</p><h3>{hot.name}</h3>{hot.description && <p>{hot.description}</p>}<b>{hot.price_retail ? money(unitPrice(hot, 1)!) : 'Consultar precio'}</b></div></Link>
       <ul>{rest.slice(0, 5).map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}><span className="thumb"><Photo p={p} /></span><span><small>{p.brand}</small><b>{p.name}</b></span><em>{p.price_retail ? money(unitPrice(p, 1)!) : 'Consultar'}</em></Link></li>)}</ul></div></section>}

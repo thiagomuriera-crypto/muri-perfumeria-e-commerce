@@ -51,8 +51,9 @@ export function Card({ p }: { p: Product }) {
     <Link to={`/producto/${p.slug}`} className="card-img" tabIndex={-1} aria-hidden="true"><Photo p={p} />{p.offer_price ? <b className="tag">Oferta</b> : p.is_new ? <b className="tag soft">Nuevo</b> : null}</Link>
     <div className="card-body">
       <p className="brand">{p.brand}</p><h3><Link to={`/producto/${p.slug}`}>{p.name}</Link></h3><p className="meta">{meta || '\u00a0'}</p>
-      {now == null ? <p className="price">Consultar precio</p> : <>
+      {now == null ? <p className="price ask">Consultar precio</p> : <>
         <p className="price"><Money v={now} />{now < p.price_retail! && <s>{money(p.price_retail!)}</s>}</p>
+        <p className={now < p.price_retail! ? 'price-note save' : 'price-note'}>{now < p.price_retail! ? <>Ahorrás {money(p.price_retail! - now)}<i> c/u</i></> : 'Precio por unidad'}</p>
         <dl className="mini"><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd>{money(w!)}</dd></div><div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd>{money(a!)}</dd></div></dl></>}
       <Avail p={p} />
       {!buyable(p) ? <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}>Consultar</WaButton>
@@ -62,9 +63,11 @@ export function Card({ p }: { p: Product }) {
 }
 /** Carrusel nativo con flechas y teclado. */
 export function Rail({ children, label, className = '' }: { children: ReactNode; label: string; className?: string }) {
-  const r = useRef<HTMLDivElement>(null), go = (d: number) => r.current?.scrollBy({ left: d * r.current.clientWidth * .85, behavior: 'smooth' })
-  return <div className={'rail-wrap ' + className}><div className="rail" ref={r} tabIndex={0} role="region" aria-label={label} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) } }}>{children}</div>
-    <div className="rail-nav"><button onClick={() => go(-1)} aria-label="Anteriores"><Icon n="left" /></button><button onClick={() => go(1)} aria-label="Siguientes"><Icon n="right" /></button></div></div>
+  const r = useRef<HTMLDivElement>(null), [s, set] = useState({ at: 0, size: 1 }), go = (d: number) => r.current?.scrollBy({ left: d * r.current.clientWidth * .85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  const read = () => { const e = r.current; if (e) set({ at: e.scrollLeft / Math.max(1, e.scrollWidth - e.clientWidth), size: e.clientWidth / e.scrollWidth }) }
+  useEffect(() => { const o = new ResizeObserver(read); o.observe(r.current!); return () => o.disconnect() }, [])
+  return <div className={'rail-wrap ' + className}><div className="rail" ref={r} onScroll={read} tabIndex={0} role="region" aria-label={label} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) } }}>{children}</div>
+    {s.size < .99 && <div className="rail-nav"><span aria-hidden="true"><i style={{ width: s.size * 100 + '%', left: Math.min(1, Math.max(0, s.at)) * (1 - s.size) * 100 + '%' }} /></span><button onClick={() => go(-1)} disabled={s.at < .01} aria-label="Anteriores"><Icon n="left" /></button><button onClick={() => go(1)} disabled={s.at > .99} aria-label="Siguientes"><Icon n="right" /></button></div>}</div>
 }
 /** El arco del logo como barra de progreso: la estrella avanza hacia cada beneficio. */
 const ARC = 'M14 92C70 8 226 -6 306 92'
