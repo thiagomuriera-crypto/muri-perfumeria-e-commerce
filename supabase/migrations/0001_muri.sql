@@ -63,7 +63,8 @@ create table public.orders (
   request_key uuid not null unique,          -- evita pedidos duplicados por doble clic o reintento
   status text not null default 'pendiente' check (status in ('pendiente','confirmado','cancelado')),
   customer_name text check (length(customer_name) <= 80),
-  delivery text check (delivery in ('envio','retiro','coordinar')),
+  delivery text not null check (delivery in ('envio','retiro','dia')),
+  place text check (length(place) <= 80),    -- solo localidad o barrio; la dirección se pasa por WhatsApp
   tier smallint not null check (tier in (1,2,3)),
   units int not null check (units > 0),
   retail_total int not null, total int not null, savings int not null,
@@ -148,15 +149,19 @@ $$;
 
 -- ───────── Crear pedido (público) ─────────
 -- items: [{"slug":"...","qty":1}]. Ignora cualquier precio que mande el navegador; p_expected solo sirve para avisar si cambió.
-create function public.create_order(p_items jsonb, p_key uuid, p_expected int, p_name text default null, p_delivery text default 'coordinar')
+create function public.create_order(p_items jsonb, p_key uuid, p_expected int, p_name text default null, p_delivery text default null, p_place text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_units int; v_lines int; v_found int; v_tier int; v_retail int; v_total int; v_order public.orders; v_bad text;
+  v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 80); v_place text := left(trim(regexp_replace(coalesce(p_place, ''), '\s+', ' ', 'g')), 80);
 begin
   select * into v_order from public.orders where request_key = p_key;
   if not found then
     if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 60 then raise exception 'PEDIDO_INVALIDO'; end if;
     if exists (select 1 from jsonb_array_elements(p_items) i where jsonb_typeof(i) <> 'object' or coalesce(i->>'slug','') = '' or coalesce(i->>'qty','') !~ '^[1-9][0-9]{0,2}$')
       then raise exception 'PEDIDO_INVALIDO'; end if;
+    -- mismas reglas que src/lib/checkout.ts
+    if length(v_name) < 2 or p_delivery is null or p_delivery not in ('envio','retiro','dia') or (p_delivery <> 'retiro' and length(v_place) < 3) then raise exception 'DATOS_INCOMPLETOS'; end if;
+    if not exists (select 1 from public.site_content where key = 'settings' and length(regexp_replace(coalesce(value->>'whatsapp', ''), '\D', '', 'g')) between 10 and 15) then raise exception 'SIN_DESTINATARIO'; end if;
     -- freno simple contra abuso
     if (select count(*) from public.orders where created_at > now() - interval '1 minute') >= 30 then raise exception 'DEMASIADOS_PEDIDOS'; end if;
 
@@ -174,8 +179,8 @@ begin
     select sum(p.price_retail * l.qty), sum(public.unit_price(p, v_tier) * l.qty) into v_retail, v_total from pg_temp._lineas l join public.products p using (slug);
     if p_expected is distinct from v_total then raise exception 'PRECIO_CAMBIO'; end if;
 
-    insert into public.orders (request_key, customer_name, delivery, tier, units, retail_total, total, savings)
-      values (p_key, nullif(left(trim(p_name), 80), ''), case when p_delivery in ('envio','retiro') then p_delivery else 'coordinar' end, v_tier, v_units, v_retail, v_total, v_retail - v_total)
+    insert into public.orders (request_key, customer_name, delivery, place, tier, units, retail_total, total, savings)
+      values (p_key, v_name, p_delivery, case when p_delivery <> 'retiro' then v_place end, v_tier, v_units, v_retail, v_total, v_retail - v_total)
       on conflict (request_key) do nothing returning * into v_order;
     if v_order.id is null then select * into v_order from public.orders where request_key = p_key;
     else
@@ -213,8 +218,8 @@ begin
   return p_status;
 end $$;
 
-revoke all on function public.create_order(jsonb, uuid, int, text, text), public.set_order_status(uuid, text), public.touch(), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
-grant execute on function public.create_order(jsonb, uuid, int, text, text) to anon, authenticated;
+revoke all on function public.create_order(jsonb, uuid, int, text, text, text), public.set_order_status(uuid, text), public.touch(), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
+grant execute on function public.create_order(jsonb, uuid, int, text, text, text) to anon, authenticated;
 grant execute on function public.set_order_status(uuid, text) to authenticated;
 
 -- ───────── Imágenes ─────────

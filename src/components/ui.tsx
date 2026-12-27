@@ -46,7 +46,8 @@ export const photo = (p: Product) => p.images[0] ?? flask(p)
 export const Photo = ({ p, src, eager }: { p: Product; src?: string; eager?: boolean }) => <><img src={asset(src ?? photo(p))} alt={p.images.length ? title(p) : `Imagen ilustrativa, no es el envase de ${title(p)}`} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" />{!p.images.length && <small className="illus">Imagen ilustrativa</small>}</>
 
 export function Qty({ value, onChange, max, label }: { value: number; onChange: (n: number) => void; max?: number | null; label: string }) {
-  return <div className="qty" role="group" aria-label={`Cantidad de ${label}`}><button type="button" onClick={() => onChange(value - 1)} aria-label="Quitar uno"><Icon n="minus" /></button><input inputMode="numeric" aria-label="Cantidad" value={value} onChange={e => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} /><button type="button" onClick={() => onChange(value + 1)} disabled={max != null && value >= max} aria-label="Agregar uno"><Icon n="plus" /></button></div>
+  const [blank, setBlank] = useState(false) // vaciar el campo para escribir otro número no quita el perfume
+  return <div className="qty" role="group" aria-label={`Cantidad de ${label}`}><button type="button" onClick={() => { setBlank(false); onChange(value - 1) }} aria-label="Quitar uno"><Icon n="minus" /></button><input inputMode="numeric" aria-label="Cantidad" value={blank ? '' : value} onBlur={() => setBlank(false)} onChange={e => { const n = Number(e.target.value.replace(/\D/g, '').slice(0, 3)); setBlank(!n); if (n) onChange(n) }} /><button type="button" onClick={() => { setBlank(false); onChange(value + 1) }} disabled={value >= Math.min(max ?? 999, 999)} aria-label="Agregar uno"><Icon n="plus" /></button></div>
 }
 export function Avail({ p }: { p: Product }) { const a = availability(p); return <span className={'avail ' + a.k}>{a.t}</span> }
 

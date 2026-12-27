@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { IS_DEMO, IS_PREVIEW, api, errorText } from '../lib/api.ts'
-import { nextStep, tierName, unitPrice } from '../lib/pricing.ts'
+import { IS_DEMO } from '../lib/api.ts'
+import { unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
-import type { OrderResult } from '../lib/types.ts'
-import { asset, finder, money, orderMessage, plural, safeUrl, title, waLink } from '../lib/util.ts'
-import { Icon, Logo, Money, Qty, Star, TierArc, WaButton, WaIcon, photo, useDialog, useWa } from './ui.tsx'
+import { asset, finder, money, plural, safeUrl } from '../lib/util.ts'
+import { Cart } from './cart.tsx'
+import { Icon, Logo, Money, Star, WaButton, WaIcon, photo, useDialog, useWa } from './ui.tsx'
 
 const NAV = [['/catalogo', 'Catálogo'], ['/catalogo?cat=arabes', 'Perfumes árabes'], ['/catalogo?cat=disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
 
@@ -24,6 +24,12 @@ export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFoc
   </form>
 }
 
+/** Estado del pedido. Vive en el encabezado, no flota: así nunca tapa precios ni botones. */
+function OrderBar() {
+  const { sum, setCartOpen } = useStore(), left = sum.tier === 1 ? 3 - sum.units : 6 - sum.units, goal = sum.tier === 1 ? 'el precio mayorista' : 'el mejor precio'
+  return <button className="order-bar" onClick={() => setCartOpen(true)}><span className="pips" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < sum.units ? 'on' : ''} />)}</span>
+    {sum.savings > 0 && <span>Tu pedido ahorra <Money v={sum.savings} /></span>}{left > 0 && <span className={sum.savings > 0 ? 'extra' : ''}>{left === 1 ? 'Falta' : 'Faltan'} {plural(left)} para {goal}</span>}{left <= 0 && sum.savings <= 0 && <span>Ver tu pedido</span>}</button>
+}
 const HELLO = 'Hola, MURI. Quiero hacer una consulta.'
 function Header() {
   const wa = useWa(), { sum, setCartOpen, content, products } = useStore(), [menu, setMenu] = useState(false), [find, setFind] = useState(false), loc = useLocation(), d = useDialog(menu, () => setMenu(false))
@@ -42,43 +48,10 @@ function Header() {
       <button className="ico only-m" onClick={() => setFind(v => !v)} aria-label="Buscar" aria-expanded={find}><Icon n={find ? 'close' : 'search'} /></button>
       {wa.on && <a className="ico wa-head" {...wa.to(HELLO)} aria-label="Escribinos por WhatsApp"><WaIcon /></a>}
       <button className="ico cart-btn" data-cart onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${plural(sum.units)}`}><Icon n="bag" />{sum.units > 0 && <b key={sum.units}>{sum.units}</b>}</button>
-    </div>{find && <div className="wrap find"><Search id="buscar-m" autoFocus onDone={() => setFind(false)} /></div>}</header>
+    </div>{find && <div className="wrap find"><Search id="buscar-m" autoFocus onDone={() => setFind(false)} /></div>}{sum.units > 0 && <OrderBar />}</header>
     <dialog className="drawer left" {...d} aria-label="Menú"><div className="drawer-in menu"><div className="drawer-head"><Logo /><button className="ico" onClick={() => setMenu(false)} aria-label="Cerrar menú"><Icon n="close" /></button></div>
       {NAV.map(([to, t], k) => <Link key={to} to={to} onClick={() => setMenu(false)}>{k ? t : 'Ver todos los perfumes'}</Link>)}<Link className="nav-may" to="/#mayorista" onClick={() => setMenu(false)}><Star />Precios mayoristas</Link>
       <p>Marcas</p><div className="chips">{brands.map(b => <Link key={b} className="chip" to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}</Link>)}</div></div></dialog></>
-}
-
-function Cart() {
-  const wa = useWa(), { cartOpen, setCartOpen, lines, sum, setQty, clear, content, reload, toast } = useStore(), close = () => setCartOpen(false), d = useDialog(cartOpen, close)
-  const [name, setName] = useState(''), [delivery, setDelivery] = useState('coordinar'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState<{ o: OrderResult; msg: string } | null>(null), key = useRef('')
-  const sig = lines.map(l => l.product.slug + l.qty).join()
-  useEffect(() => { key.current = crypto.randomUUID(); setError('') }, [sig])
-  useEffect(() => { if (sig) setDone(null) }, [sig])
-  async function send() {
-    if (!wa.on) return
-    setBusy(true); setError('')
-    const tab = IS_PREVIEW ? null : window.open('', '_blank')
-    try {
-      const o = await (await api()).createOrder(lines.map(l => ({ slug: l.product.slug, qty: l.qty })), key.current, sum.total, name.trim(), delivery), msg = orderMessage(o, name.trim(), delivery)
-      if (tab) { tab.opener = null; tab.location.href = waLink(content.settings.whatsapp, msg) }
-      clear(); setDone({ o, msg })
-    } catch (e) { tab?.close(); const t = errorText(e); await reload().catch(() => { }); setError(t) } finally { setBusy(false) }
-  }
-  return <dialog className="drawer right" {...d} aria-label="Carrito"><div className="drawer-in cart">
-    <div className="drawer-head"><h2>Tu pedido{sum.units > 0 && <small>{plural(sum.units)}</small>}</h2><button className="ico" onClick={close} aria-label="Cerrar carrito"><Icon n="close" /></button></div>
-    {done ? <div className="done"><Star /><h3>Pedido N.º {done.o.number} listo para enviar</h3><p>Mandanos este mensaje para que verifiquemos la disponibilidad. La venta se confirma cuando coordinamos el pago y la entrega.</p>
-      <pre>{done.msg}</pre><a className="btn wide" {...wa.to(done.msg)}><WaIcon />Abrir WhatsApp</a>
-      <button className="btn ghost wide" onClick={() => navigator.clipboard.writeText(done.msg).then(() => toast('Mensaje copiado.'), () => toast('No se pudo copiar. Seleccioná el texto a mano.'))}>Copiar mensaje</button>
-      {!wa.ok && <p className="hint">Demostración: falta cargar el número de WhatsApp, así que se abre sin destinatario.</p>}</div>
-    : !lines.length ? <div className="empty"><TierArc units={0} /><p>Tu carrito está vacío.</p><Link className="btn" to="/catalogo" onClick={close}>Explorar catálogo</Link></div>
-    : <><div className="cart-scroll"><TierArc units={sum.units} />
-      <ul className="lines">{lines.map(({ product: p, qty }) => { const u = unitPrice(p, sum.tier)!, r = p.price_retail!; return <li key={p.slug}><Link to={`/producto/${p.slug}`} onClick={close}><img src={asset(photo(p))} alt="" width={72} height={86} /></Link><div><p className="brand">{p.brand}</p><Link to={`/producto/${p.slug}`} onClick={close}><b>{p.name}</b></Link><p className="unit"><Money v={u} /> c/u{u < r && <s>{money(r)}</s>}</p><div className="line-foot"><Qty value={qty} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} /><button className="ico" aria-label={`Eliminar ${title(p)}`} onClick={() => setQty(p.slug, 0)}><Icon n="trash" /></button></div></div>
-        <div className="sub"><Money v={u * qty} />{u < r && <small>Ahorrás {money((r - u) * qty)}</small>}</div></li> })}</ul>
-      <div className="order-form"><label htmlFor="c-name">Tu nombre <small>(opcional)</small></label><input id="c-name" maxLength={80} autoComplete="given-name" value={name} onChange={e => setName(e.target.value)} />
-        <fieldset><legend>¿Cómo lo querés recibir?</legend>{[['envio', 'Envío'], ['retiro', 'Retiro'], ['coordinar', 'Lo vemos']].map(([v, t]) => <label key={v}><input type="radio" name="delivery" checked={delivery === v} onChange={() => setDelivery(v)} />{t}</label>)}</fieldset></div></div>
-      <div className="cart-foot"><dl>{sum.savings > 0 && <><div><dt>A precio minorista</dt><dd><s>{money(sum.retail)}</s></dd></div><div className="save"><dt>Estás ahorrando</dt><dd><Money v={sum.savings} /></dd></div></>}<div className="total"><dt>Total <small>{tierName(sum.tier)}</small></dt><dd><Money v={sum.total} /></dd></div></dl>
-        {error && <p className="error" role="alert">{error}</p>}<button className="btn wide" onClick={send} disabled={busy || !wa.on}><WaIcon />{!wa.on ? 'WhatsApp no disponible por ahora' : busy ? 'Verificando…' : 'Finalizar pedido por WhatsApp'}</button><p className="hint">No se cobra nada acá. El pago y la entrega se coordinan por WhatsApp.</p></div></>}
-  </div></dialog>
 }
 
 function Footer() {
@@ -94,7 +67,10 @@ function Footer() {
 const seen = new Map<string, number>()
 export function Layout() {
   const how = useNavigationType()
-  const wa = useWa(), { sum, toasts: all, cartOpen, setCartOpen } = useStore(), loc = useLocation(), toasts = cartOpen ? all.filter(t => !t.big) : all // en el carrito, el logro se muestra en el arco
+  const wa = useWa(), { sum, toasts: all, cartOpen } = useStore(), loc = useLocation(), toasts = cartOpen ? all.filter(t => !t.big) : all // en el carrito, el logro se muestra en el arco
+  // La franja del pedido agranda el encabezado: se compensa para que nada se mueva bajo el dedo.
+  const bar = sum.units > 0, had = useRef(bar)
+  useLayoutEffect(() => { if (had.current === bar) return; had.current = bar; const h = document.querySelector<HTMLElement>('.order-bar')?.offsetHeight ?? 36; if (scrollY > 0) scrollBy({ top: bar ? h : -h, behavior: 'instant' }) }, [bar])
   // Como popover, el aviso queda por encima del carrito abierto.
   const pop = useRef<HTMLDivElement>(null)
   useEffect(() => { const e = pop.current; if (!e?.showPopover) return; if (e.matches(':popover-open')) e.hidePopover(); if (toasts.length) e.showPopover() }, [all, cartOpen])
@@ -104,6 +80,5 @@ export function Layout() {
     {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b> con datos provisorios <u>Ver cuáles</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía son provisorios: las fotos, el stock, el precio desde 6 unidades y qué perfumes figuran como nuevos o más vendidos.</p></details>}
     <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />
     <div className="toasts" role="status" popover="manual" ref={pop}>{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
-    {sum.units > 0 && !cartOpen && <button className="pill" onClick={() => setCartOpen(true)}><span className="pips" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < sum.units ? 'on' : ''} />)}</span><span>{sum.savings > 0 ? <>Estás ahorrando <Money v={sum.savings} /></> : nextStep(sum.units)}</span></button>}
     {wa.on && <a className="wa-float" {...wa.to(HELLO)} aria-label="Escribinos por WhatsApp"><WaIcon /></a>}</>
 }

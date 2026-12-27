@@ -19,6 +19,9 @@ export interface Content {
 }
 export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
 export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }
-export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[] }
+export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; place?: string | null; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[] }
 export interface OrderResult { number: number; tier: Tier; units: number; total: number; savings: number; items: OrderItem[] }
-export interface Line { slug: string; qty: number }
+export type Delivery = 'retiro' | 'envio' | 'dia'
+export interface OrderInfo { name: string; delivery: Delivery | ''; place: string }
+/** `seen`: precios que vio el cliente, para avisarle si cambian. */
+export interface Line { slug: string; qty: number; seen?: string }

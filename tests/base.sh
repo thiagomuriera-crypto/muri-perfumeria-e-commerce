@@ -12,6 +12,6 @@ $Q -c "create role anon; create role authenticated; create schema auth; create s
  grant usage on schema public, auth to anon, authenticated;"
 $Q -f supabase/migrations/0001_muri.sql; $Q -f supabase/seed.sql; $Q -At -f tests/base.sql
 # Concurrencia: 8 confirmaciones simultáneas del mismo pedido descuentan una sola vez
-O=$($Q -At -c "update public.products set stock=10 where slug='lattafa-khamrah'; select create_order('[{\"slug\":\"lattafa-khamrah\",\"qty\":2}]', gen_random_uuid(), 126000)->>'number'" | tail -1)
+O=$($Q -At -c "update public.products set stock=10 where slug='lattafa-khamrah'; select create_order('[{\"slug\":\"lattafa-khamrah\",\"qty\":2}]', gen_random_uuid(), 126000, 'Ana', 'retiro')->>'number'" | tail -1)
 for _ in 1 2 3 4 5 6 7 8; do $Q -At -c "set request.uid='00000000-0000-0000-0000-000000000001'; select set_order_status((select id from orders where number=$O),'confirmado')" >/dev/null & done; wait
 [ "$($Q -At -c "select stock from products where slug='lattafa-khamrah'")" = 8 ] && echo "ok concurrencia"

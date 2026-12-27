@@ -11,8 +11,8 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Mayorista y cómo comprar | aprobada | `a2170bc` |
 | Recién llegados y asesoramiento | aprobada | `6ce06c8` |
 | Confianza, envíos, zona, preguntas y pie | aprobada (textos ajustados en la etapa siguiente) | `a39d702` |
-| Catálogo y fichas | en revisión | rama `claude/catalogo-y-fichas` |
-| Carrito y pedidos | pendiente | |
+| Catálogo y fichas | aprobada | `626f172` |
+| Carrito y pedido por WhatsApp | en revisión | misma rama y PR 1 |
 | Panel y seguridad | pendiente | |
 | Auditoría integral | pendiente | |
 
@@ -35,6 +35,16 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Stock:** sin dato = "Stock a confirmar" (se puede pedir); 0 = "Sin stock" (no se agrega); sin precio = "Consultar precio" (no se agrega).
 - **Ficha:** escalones, mezcla y ahorro salen de `src/lib/pricing.ts`, igual que el carrito. Los datos sin verificar se nombran como pendientes, no se completan. De 73 perfumes, 14 tienen notas, género y familia; 41, contenido; 45, concentración.
 
+## Carrito y pedido: cómo funciona
+- **Dos pasos:** perfumes, y después entrega. Precio por la suma de unidades, con ahorro contra el precio minorista.
+- **Estado del pedido:** es una franja del encabezado (`OrderBar`). No hay avisos del pedido flotando sobre el contenido.
+- **Datos mínimos:** nombre y modalidad (retiro, envío o en el día). El envío pide localidad y provincia; la entrega en el día, barrio o localidad. No se pide dirección, teléfono ni datos de pago.
+- **Cambios de stock o precio:** al abrir el carrito, o al volver a la pestaña, se releen. Si algo cambió, se ajusta, se recalcula y se avisa.
+- **Demostración:** arma un mensaje marcado como prueba y **no abre WhatsApp**, aunque haya un número cargado.
+- **Modo real:** la base valida lo mismo que la pantalla (`src/lib/checkout.ts` y `create_order`): datos completos, destinatario, producto publicado con precio, stock y total. Un reintento sin cambios no duplica el pedido. WhatsApp se abre solo si la base lo aceptó, y el cliente tiene que enviar el mensaje.
+- **Stock:** no se descuenta con el carrito ni con el mensaje; solo cuando el dueño confirma la venta.
+- **Migración:** se editó `0001_muri.sql` porque todavía no se aplicó en ninguna base. Agrega la entrega en el día y la localidad (`orders.place`), visible solo para el administrador.
+
 ## Pruebas
 Con `npm run build` y `dist` servido en `localhost:4173`:
 
@@ -47,6 +57,7 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 | `node tests/novedades.cjs` | recién llegados, orden y asesoramiento |
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y panel |
 | `node tests/catalogo.cjs` | buscador, filtros, orden, stock, fichas y siete anchos |
+| `node tests/carrito.cjs` | escalones, cantidades, vaciado, cambios de stock y precio, pedido de prueba, superposiciones en siete anchos |
 | `node tests/recorrido.cjs [planilla.xlsx]` | compra completa y panel |
 | `node tests/produccion.cjs` | modo real con base simulada y la política de seguridad de `netlify.toml` (sin servidor) |
 | `npm run test:db` | base de datos, permisos y concurrencia (necesita Postgres) |
@@ -67,6 +78,7 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 - [ ] Datos olfativos, contenido y concentración verificados de los perfumes incompletos.
 
 **Técnico, con autorización**
+- [ ] Definir cuánto tiempo se guardan los pedidos con nombre y localidad, y avisarlo en el texto legal.
 - [ ] Base nueva y exclusiva, usuario del dueño y permisos (pasos en el README).
 - [ ] Publicación en Netlify, dominio y variables.
 - [ ] Probar el mapa de Google, la subida de imágenes y WhatsApp en la web publicada.

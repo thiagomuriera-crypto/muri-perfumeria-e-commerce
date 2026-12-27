@@ -1,5 +1,4 @@
-import type { OrderResult, Product } from './types.ts'
-import { tierName } from './pricing.ts'
+import type { Product } from './types.ts'
 export const money = (n: number) => '$' + Math.round(n).toLocaleString('es-AR')
 export const title = (p: Pick<Product, 'brand' | 'name'>) => `${p.brand} ${p.name}`
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -15,12 +14,6 @@ export const waLink = (phone: string, text: string) => `https://wa.me/${phone.re
 /** Solo deja pasar enlaces http(s): evita que un enlace cargado en el panel ejecute código. */
 export const safeUrl = (u: string) => /^https?:\/\//i.test(u.trim()) ? u.trim() : ''
 export const asset = (u: string) => /^(https?:|data:image\/|blob:)/.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, '')
-const DELIVERY: Record<string, string> = { envio: 'Quiero que me lo envíen.', retiro: 'Quiero retirarlo en persona.' }
-export function orderMessage(o: OrderResult, name: string, delivery: string) {
-  return [`Hola, MURI.${name ? ` Soy ${name}.` : ''} Quiero realizar el siguiente pedido:`, '', ...o.items.map(i => `• ${i.qty}x ${i.title} — ${money(i.unit_price * i.qty)}${i.qty > 1 ? ` (${money(i.unit_price)} c/u)` : ''}`), '',
-    `Cantidad total: ${plural(o.units)}.`, `Tarifa aplicada: ${tierName(o.tier)}.`, ...(o.savings > 0 ? [`Ahorro total: ${money(o.savings)}.`] : []), `Total del pedido: ${money(o.total)}.`, `Pedido N.º ${o.number}.`, '',
-    ...(DELIVERY[delivery] ? [DELIVERY[delivery]] : []), 'Quiero coordinar el pago y la entrega.'].join('\n')
-}
 export const availability = (p: Product) => p.price_retail == null ? { k: 'ask', t: 'Consultar precio' } : p.stock == null ? { k: 'tbc', t: 'Stock a confirmar' } : p.stock === 0 ? { k: 'out', t: 'Sin stock' } : p.stock <= 3 ? { k: 'low', t: p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades` } : { k: 'in', t: 'Disponible' }
 /** Recién llegados en el orden del panel; los que todavía no se ordenaron van al final. */
 export const newest = <T extends Pick<Product, 'slug' | 'is_new'>>(list: T[], order: string[] = []) => { const at = (p: T) => { const i = order.indexOf(p.slug); return i < 0 ? order.length : i }; return list.filter(p => p.is_new).sort((a, b) => at(a) - at(b)) }
