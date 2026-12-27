@@ -10,12 +10,12 @@ export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }
 export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos' }
 export interface Content {
-  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; bar: string[]; shipping_text: string; sameday_text: string; pickup_text: string; map_query: string }
+  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; pickup_text: string; map_query: string }
   banners: Banner[]
   faqs: { q: string; a: string }[]
-  testimonials: { name: string; text: string; image: string; source: string }[]
+  testimonials: { name: string; text: string; image: string; source: string; /** Hay permiso del cliente para publicarlo. */ ok?: boolean }[]
   stats: { value: string; label: string }[]
-  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string }[]; /** Orden de los recién llegados (slugs). */ new_order?: string[] }
+  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string; url?: string }[]; about_points?: string[]; /** Depósito, despachos y videos (la imagen es la portada del video). */ media?: { image: string; label: string; url?: string }[]; /** Orden de los recién llegados (slugs). */ new_order?: string[] }
 }
 export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
 export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }

@@ -16,6 +16,8 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `node tests/tarjetas.cjs` | categorías, marcas, tarjetas y carrusel de 320 a 1920 px (igual que la anterior) |
 | `node tests/mayorista.cjs` | armador de combinaciones y cómo comprar (igual que las anteriores) |
 | `node tests/novedades.cjs` | recién llegados, su orden en el panel y el asesoramiento (igual que las anteriores) |
+| `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y su carga desde el panel (igual que las anteriores) |
+| `node tests/produccion.cjs` | compila aparte el modo real con una base simulada: nada pendiente, vacío ni sin destinatario a la vista (no necesita servidor ni cuentas) |
 | `npm run build` | versión para Netlify, con una página HTML por perfume |
 | `npm run build:preview` | vista previa autocontenida |
 
@@ -27,6 +29,10 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 5. En Netlify: cargar las variables de `.env.example`. La clave secreta (`service_role`) no se usa nunca.
 6. En el panel: WhatsApp, precio desde 6 unidades, stock, fotos, enlaces.
 Las páginas por perfume para buscadores se generan al compilar: volver a publicar después de cambios grandes de catálogo.
+
+El panel está en `/admin`. En el modo real no hay ningún enlace público hacia él: el dueño entra con esa dirección, su correo y su contraseña. Que no esté enlazado no lo protege; lo protegen el ingreso y los permisos de la base.
+
+Estado, pendientes y lista de lanzamiento: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Reglas de negocio
 Escala según el total de perfumes (1-2, 3-5, 6+), sin acumular. Una oferta se aplica solo si es más baja que el precio de la escala. Sin precio avanzado cargado, desde 6 unidades rige el mayorista. `stock` vacío = "a confirmar": se puede pedir, pero no confirmar la venta. El stock baja una sola vez al confirmar y vuelve si se anula.

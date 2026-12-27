@@ -27,7 +27,7 @@ function demoApi(): Api {
   const fresh = (): DB => ({ categories: CATS, content: CONTENT, orders: [], keys: {}, products: (catalog as Product[]).map(p => ({ ...p,
     price_advanced: p.price_retail && Math.round(p.price_retail * (1 - DEMO.advancedDiscount) / 100) * 100, bestseller: DEMO.bestseller.includes(p.slug), is_new: DEMO.is_new.includes(p.slug) })) })
   let db: DB; try { db = JSON.parse(localStorage.getItem(KEY)!) ?? fresh() } catch { db = fresh() }
-  db = clone(db)
+  db = clone(db); db.content.home = { ...CONTENT.home, ...db.content.home }; db.content.settings = { ...CONTENT.settings, ...db.content.settings }
   const commit = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* sin almacenamiento: dura hasta recargar */ } }
   return {
     async load(admin) { return clone({ products: admin ? db.products : db.products.filter(p => p.active), categories: db.categories, content: db.content }) },

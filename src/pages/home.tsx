@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avail, Card, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo } from '../components/ui.tsx'
+import { Avail, Card, Consult, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo, useWa } from '../components/ui.tsx'
 import { IS_DEMO, IS_PREVIEW } from '../lib/api.ts'
+import { zone } from '../lib/content.ts'
 import { tierFor, tierName, totals, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
-import type { Product } from '../lib/types.ts'
+import type { Content, Product } from '../lib/types.ts'
 import { asset, buyable, money, newest, plural, safeUrl, title } from '../lib/util.ts'
 import { PRICE } from './catalog.tsx'
 import { useMeta } from './product.tsx'
@@ -23,7 +24,7 @@ function Hero() {
         {b.extra === 'escala' && <ol className="hero-scale" aria-label="Precio según la cantidad total de perfumes">{SCALE.map(([q, t]) => <li key={q}><b>{q}</b>{t}</li>)}</ol>}
         {b.extra === 'nuevos' && fresh.length > 0 && <ul className="hero-new" aria-label="Nuevos ingresos">{fresh.map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}>{p.name}</Link></li>)}</ul>}
         <div className="row">{b.buttons.map((x, j) => <Link key={j} className={j ? 'btn line' : 'btn'} to={x.to}>{x.label}</Link>)}</div></div></div>
-      {b.image.startsWith('img/hero-') && <small className="hero-illus">Imagen ilustrativa provisoria</small>}</div> })}</div>
+      {b.image.startsWith('img/hero-') && <small className="hero-illus">{IS_DEMO ? 'Imagen ilustrativa provisoria' : 'Imagen ilustrativa'}</small>}</div> })}</div>
     {n > 1 && <div className={`hero-nav ${banners[i]?.dark ? 'dark' : ''} ${run ? 'run' : ''}`}><button className="hero-arrow" onClick={() => pick(i - 1)} aria-label="Banner anterior"><Icon n="left" /></button>{banners.map((_, k) => <button key={k} className={k === i ? 'pip on' : 'pip'} onClick={() => pick(k)} aria-label={`Ver banner ${k + 1}`} aria-current={k === i} />)}<button className="hero-arrow" onClick={() => pick(i + 1)} aria-label="Banner siguiente"><Icon n="right" /></button><button onClick={() => setPlay(v => !v)} aria-label={play ? 'Pausar los banners' : 'Reanudar los banners'}><Icon n={play ? 'pause' : 'play'} /></button></div>}
   </section>
 }
@@ -54,48 +55,91 @@ function NewPrice({ p }: { p: Product }) {
   return now == null ? <span className="new-price">Consultar precio</span> : <span className="new-price"><Money v={now} /> <small>c/u</small>{now < p.price_retail! && <s>{money(p.price_retail!)}</s>}</span>
 }
 function Fresh({ list: [hot, ...rest] }: { list: Product[] }) {
-  const { add, qtyOf, sum } = useStore(), q = qtyOf(hot.slug), full = (p: Product) => p.stock != null && qtyOf(p.slug) >= p.stock
+  const { add, qtyOf, sum } = useStore(), q = qtyOf(hot.slug), all = [hot, ...rest.slice(0, 5)], fake = all.filter(p => !p.images.length).length, full = (p: Product) => p.stock != null && qtyOf(p.slug) >= p.stock
   return <section className="wrap sec fresh" id="novedades"><h2>Recién llegados{IS_DEMO && <small className="prov">Selección provisoria</small>}</h2>
     <div className={rest.length ? 'fresh-grid' : 'fresh-grid solo'}><article className="fresh-hot"><Link to={`/producto/${hot.slug}`} className="fresh-pic" tabIndex={-1} aria-hidden="true"><Photo p={hot} /></Link>
       <div><p className="brand">{hot.brand}</p><h3><Link to={`/producto/${hot.slug}`}>{hot.name}</Link></h3>{hot.description && <p className="fresh-desc">{hot.description}</p>}<NewPrice p={hot} />{hot.price_retail != null && sum.tier === 1 && <p className="fresh-may">Desde 3 perfumes, <b>{money(unitPrice(hot, 2)!)}</b></p>}<Avail p={hot} />
-        {buyable(hot) ? <button className="btn small" disabled={full(hot)} onClick={e => add(hot, 1, e.currentTarget)}><Icon n="plus" />{q ? `Agregar otro (${q})` : 'Agregar'}</button> : <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(hot)}.`}>Consultar</WaButton>}</div></article>
+        {buyable(hot) ? <button className="btn small" disabled={full(hot)} onClick={e => add(hot, 1, e.currentTarget)}><Icon n="plus" />{q ? `Agregar otro (${q})` : 'Agregar'}</button> : hot.stock === 0 ? <button className="btn small" disabled>Sin stock</button> : <Consult p={hot} />}</div></article>
       {rest.length > 0 && <ul>{rest.slice(0, 5).map(p => { const n = qtyOf(p.slug); return <li key={p.slug}><Link to={`/producto/${p.slug}`}><span className="thumb"><Photo p={p} /></span><span className="fresh-name"><small>{p.brand}</small><b>{p.name}</b><Avail p={p} /></span><NewPrice p={p} /></Link>
-        {buyable(p) ? <button className={n ? 'plus on' : 'plus'} disabled={full(p)} onClick={e => add(p, 1, e.currentTarget)} aria-label={n ? `Agregar otro ${title(p)}, ya tenés ${n}` : `Agregar ${title(p)}`}>{n || <Icon n="plus" />}</button> : <WaButton className="plus ask" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}><span className="sr">Consultar por {title(p)}</span></WaButton>}</li> })}</ul>}</div>
+        {buyable(p) ? <button className={n ? 'plus on' : 'plus'} disabled={full(p)} onClick={e => add(p, 1, e.currentTarget)} aria-label={n ? `Agregar otro ${title(p)}, ya tenés ${n}` : `Agregar ${title(p)}`}>{n || <Icon n="plus" />}</button> : p.stock === 0 ? <button className="plus" disabled aria-label={`${title(p)}, sin stock`}><Icon n="plus" /></button> : <WaButton className="plus ask" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}><span className="sr">Consultar por {title(p)}</span></WaButton>}</li> })}</ul>}</div>
+    {fake > 0 && <p className="fresh-note">{fake === all.length ? 'Todas las fotos son ilustrativas' : 'Algunas fotos son ilustrativas'}: no muestran el envase real.</p>}
     <Link className="btn ghost" to="/catalogo?ver=nuevos">Ver novedades</Link></section>
 }
 const UNSURE = 'No sé', SKIP = 'Prefiero no decirlo'
-const ASK: { k: string; q: string; o: string[] }[] = [
+const ASK: { k: string; q: string; /** Si compra para revender, se pregunta por su clientela. */ r?: string; o: string[] }[] = [
   { k: 'Para quién', q: '¿Para quién es?', o: ['Para mí', 'Para regalar', 'Para revender', UNSURE] },
-  { k: 'Ocasión', q: '¿Cuándo se usaría?', o: ['Todos los días', 'De noche', 'Ocasión especial', UNSURE] },
-  { k: 'Aroma', q: '¿Qué aromas te gustan?', o: ['Dulces', 'Frescos', 'Florales', 'Amaderados', 'Especiados', UNSURE] },
+  { k: 'Ocasión', q: '¿Cuándo se usaría?', r: '¿Para qué momento te compran más?', o: ['Todos los días', 'De noche', 'Ocasión especial', UNSURE] },
+  { k: 'Aroma', q: '¿Qué aromas te gustan?', r: '¿Qué aromas te piden más?', o: ['Dulces', 'Frescos', 'Florales', 'Amaderados', 'Especiados', UNSURE] },
   { k: 'Presupuesto', q: '¿Tenés un presupuesto?', o: [...PRICE.map(p => p[1]), SKIP] }]
 function Advice() {
-  const { content: { home, settings } } = useStore(), [a, setA] = useState<string[]>([]), [at, setAt] = useState(0), head = useRef<HTMLHeadingElement>(null), done = at >= ASK.length, step = ASK[at]
+  const { content: { home } } = useStore(), [a, setA] = useState<string[]>([]), [at, setAt] = useState(0), head = useRef<HTMLHeadingElement>(null), done = at >= ASK.length, resale = a[0] === 'Para revender', step = at < ASK.length ? { ...ASK[at], q: resale && ASK[at].r || ASK[at].q } : ASK[0], wa = useWa()
   const go = (n: number) => { setAt(n); requestAnimationFrame(() => head.current?.focus({ preventScroll: true })) }
   // Al cambiar una respuesta desde el resumen, las demás ya están: vuelve directo al resumen.
   const choose = (x: string) => { const v = [...a]; v[at] = x; setA(v); const n = ASK.findIndex((_, i) => !v[i]); go(n < 0 ? ASK.length : n) }
-  const msg = ['Hola, MURI. Quiero que me ayuden a elegir.', '', ...ASK.flatMap(({ k }, i) => !a[i] || a[i] === SKIP ? [] : [`• ${k}: ${a[i] === UNSURE ? 'todavía no sé' : a[i].toLowerCase()}`]), '', '¿Qué me recomiendan?'].join('\n')
+  const msg = ['Hola, MURI. Quiero que me ayuden a elegir.', '', ...ASK.flatMap(({ k }, i) => !a[i] || a[i] === SKIP ? [] : [`• ${k}${resale && ASK[i].r ? ' de mis clientes' : ''}: ${a[i] === UNSURE ? 'todavía no sé' : a[i].toLowerCase()}`]), '', '¿Qué me recomiendan?'].join('\n')
+  if (!wa.on) return null
   return <section className="wrap advice" id="asesoramiento"><div className="adv-text"><h2>{home.advice_title}</h2><p>{home.advice_text}</p></div>
     <div className="adv-box"><div className="adv-top"><span>{done ? 'Tu consulta' : at === 3 ? 'Opcional, por perfume' : `Pregunta ${at + 1} de 3`}</span><span className="adv-pips" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={a[i] ? 'on' : i === at ? 'now' : ''}><Star /></i>)}</span></div>
       <h3 ref={head} tabIndex={-1}>{done ? 'Esto es lo que nos contás' : step.q}</h3>
       {done ? <><dl>{ASK.map(({ k }, i) => <div key={k}><dt>{k}</dt><dd>{a[i]}</dd><button className="link" onClick={() => go(i)} aria-label={`Cambiar ${k.toLowerCase()}`}>Cambiar</button></div>)}</dl>
-        <WaButton className="btn wide" text={msg}>Enviar por WhatsApp</WaButton><p className="hint">{IS_DEMO && !settings.whatsapp ? 'Demostración: falta cargar el número de WhatsApp, así que se abre sin destinatario.' : 'Te responde una persona. No guardamos tus respuestas.'}</p><button className="link adv-reset" onClick={() => { setA([]); go(0) }}>Empezar de nuevo</button></>
+        <WaButton className="btn wide" text={msg}>Enviar por WhatsApp</WaButton><p className="hint">{!wa.ok ? 'Demostración: falta cargar el número de WhatsApp, así que se abre sin destinatario.' : 'Te responde una persona. No guardamos tus respuestas.'}</p><button className="link adv-reset" onClick={() => { setA([]); go(0) }}>Empezar de nuevo</button></>
         : <><div className="adv-opts" role="group" aria-label={step.q}>{step.o.map(x => <button key={x} className={a[at] === x ? 'on' : ''} aria-pressed={a[at] === x} onClick={() => choose(x)}>{x}{a[at] === x && <Icon n="check" />}</button>)}</div>
           {at > 0 && <button className="link adv-back" onClick={() => go(at - 1)}><Icon n="left" />Volver</button>}</>}</div></section>
 }
-const Pic = ({ src, alt, label }: { src: string; alt: string; label: string }) => src ? <img src={asset(src)} alt={alt} loading="lazy" /> : <Pending>{label}</Pending>
+const join = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0]
+/** Un solo aviso discreto por sección, únicamente en la demostración. */
+const Todo = ({ list }: { list: (string | false)[] }) => { const l = list.filter(Boolean) as string[]; return l.length ? <Pending className="todo">Pendiente de cargar: {join(l)}. Este aviso solo se ve en la demostración.</Pending> : null }
+const Shot = ({ m }: { m: { image: string; label: string; url?: string } }) => { const u = safeUrl(m.url ?? ''), body = <><img src={asset(m.image)} alt={m.label} loading="lazy" />{u && <i><Icon n="play" /></i>}{m.label && <figcaption>{m.label}</figcaption>}</>; return <figure className="shot">{u ? <a href={u} target="_blank" rel="noopener noreferrer" aria-label={`${m.label || 'Contenido'}, se abre en otra pestaña`}>{body}</a> : body}</figure> }
+
+const hasProof = (c: Content) => !!(safeUrl(c.settings.instagram_url) || safeUrl(c.settings.mercadolibre_url) || c.testimonials.some(t => t.ok && (t.text || t.image)))
+function About() {
+  const { content } = useStore(), { home, stats: all } = content, bare = !hasProof(content), stats = all.filter(x => x.value.trim() && x.label.trim()), face = home.founder_photo, [first, ...others] = stats, shown = face ? stats : others
+  const media = [...home.business_photo ? [{ image: home.business_photo, label: 'Nuestro depósito' }] : [], ...home.media ?? []].filter(m => m.image)
+  return <section className="about" id="nosotros"><div className="wrap">
+    {face ? <img className="about-face" src={asset(face)} alt="Thiago, de MURI Perfumería" loading="lazy" /> : <div className="about-sign"><svg viewBox="0 0 320 112" aria-hidden="true"><path d="M14 92C70 8 226 -6 306 92" /><path className="s" d="M306 74Q307 91 324 92Q307 93 306 110Q305 93 288 92Q305 91 306 74Z" /></svg>{first ? <p><b>{first.value}</b>{first.label}</p> : <Logo />}</div>}
+    <div className="about-text"><h2>{home.about_title}</h2><p>{home.about_text}</p>{shown.length > 0 && <dl>{shown.map(x => <div key={x.label}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}</dl>}
+      <ul>{(home.about_points ?? []).filter(x => x.trim()).map(x => <li key={x}><Icon n="check" />{x}</li>)}</ul><WaButton className="btn" text="Hola, MURI. Quiero que me asesoren.">Hablar con nosotros</WaButton></div>
+    {media.length > 0 && <div className="shots">{media.slice(0, 6).map((m, i) => <Shot key={i} m={m} />)}</div>}
+    <Todo list={[!face && 'foto de Thiago', !home.business_photo && 'foto del depósito', !home.media?.length && 'videos', !home.media?.length && 'despachos', ...bare ? ['perfiles de Mercado Libre e Instagram', 'testimonios con permiso'] : []]} /></div></section>
+}
+/** Mercado Libre, Instagram y testimonios: cada parte aparece solo con datos reales cargados. */
+function Proof() {
+  const { content } = useStore(), { home, settings: s, testimonials } = content, ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url), pics = home.instagram_images.filter(x => x.image).slice(0, 6), quotes = testimonials.filter(t => t.ok && (t.text || t.image))
+  const facts = s.ml_confirmed ? [[s.ml_sales, 'ventas concretadas'], [s.ml_reputation, 'reputación']].filter(x => x[0].trim()) : []
+  if (!hasProof(content)) return null
+  return <section className="wrap proof" id="experiencias">
+    {(ml || ig) && <><h2>Conocenos antes de comprar</h2><div className="chan">
+      {ml && <article id="mercado-libre"><h3>Mercado Libre</h3><p>Mirá nuestro perfil y las opiniones de quienes ya compraron.</p>{facts.length > 0 && <dl>{facts.map(([v, l]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>}<a className="btn ghost" href={ml} target="_blank" rel="noopener noreferrer">Ver perfil</a></article>}
+      {ig && <article className="wine" id="instagram"><h3>{home.instagram_title}</h3><p>{home.instagram_text}</p>{pics.length > 0 && <div className="shots">{pics.map((m, i) => <Shot key={i} m={m} />)}</div>}<a className="btn cream" href={ig} target="_blank" rel="noopener noreferrer">Ver Instagram</a></article>}</div></>}
+    {quotes.length > 0 && <div className="quotes-box"><h2>Lo que cuentan quienes compraron</h2><Rail label="Experiencias de clientes" className="quotes">{quotes.map((t, i) => <figure key={i}>{t.image && <img src={asset(t.image)} alt={`Captura de ${t.name}`} loading="lazy" />}{t.text && <blockquote>{t.text}</blockquote>}<figcaption><b>{t.name}</b>{t.source}</figcaption></figure>)}</Rail></div>}
+    <Todo list={[!ml && 'perfil de Mercado Libre', !ig && 'perfil de Instagram', !quotes.length && 'testimonios con permiso']} /></section>
+}
+/** El mapa se carga al acercarse y solo si Google responde; si está bloqueado queda la zona escrita y el enlace. */
+function ZoneMap({ q }: { q: string }) {
+  const box = useRef<HTMLDivElement>(null), [st, setSt] = useState<'wait' | 'on' | 'off'>(IS_PREVIEW ? 'off' : 'wait'), src = `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=13&hl=es-419&output=embed`
+  useEffect(() => {
+    if (IS_PREVIEW) return
+    const c = new AbortController(); let t = 0
+    const o = new IntersectionObserver(e => { if (!e.some(x => x.isIntersecting)) return; o.disconnect(); t = window.setTimeout(() => c.abort('lento'), 7000); fetch(src, { mode: 'no-cors', credentials: 'omit', signal: c.signal }).then(() => setSt('on'), () => { if (c.signal.reason !== 'fin') setSt('off') }).finally(() => clearTimeout(t)) }, { rootMargin: '400px' })
+    o.observe(box.current!); return () => { o.disconnect(); clearTimeout(t); c.abort('fin') }
+  }, [src])
+  return <div className="map" ref={box}>{st === 'on' ? <iframe title={`Mapa de la zona: ${q}`} src={src} referrerPolicy="no-referrer-when-downgrade" /> : <div className="map-off"><Icon n="pin" /><b>{q.split(',')[0]}</b><span>{q.split(',').slice(1).join(',').trim()}</span>{st === 'off' && <small>{IS_PREVIEW ? 'El mapa no se puede mostrar en esta vista previa. ' : 'No pudimos mostrar el mapa acá. '}Podés abrir la zona en Google Maps.</small>}</div>}</div>
+}
+function Delivery() {
+  const { content: { settings: s } } = useStore(), q = zone(s.map_query)
+  return <section className="ship" id="envios"><div className="wrap"><div><h2>Cómo te llega</h2><ol>{[['truck', 'Envíos a todo el país', s.shipping_text], ['bolt', 'Entregas en el día', s.sameday_text], ['pin', 'Retiro en Remedios de Escalada', s.pickup_text]].map(([i, t, d]) => <li key={t}><Icon n={i} /><h3>{t}</h3><p>{d}</p></li>)}</ol></div>
+    <div className="zone" id="ubicacion"><ZoneMap q={q} /><p>Es la zona aproximada. La dirección exacta te la pasamos por WhatsApp al coordinar el retiro.</p><div className="row"><WaButton className="btn small" text="Hola, MURI. Quiero coordinar un retiro en Remedios de Escalada.">Coordinar retiro</WaButton><a className="btn ghost small" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`} target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a></div></div></div></section>
+}
 
 export function Home() {
-  const { products, categories, content: { home, settings: s, stats, testimonials, faqs } } = useStore()
+  const { products, categories, content: { home, faqs } } = useStore()
   useMeta('MURI Perfumería', 'Perfumes árabes y de diseñador originales. Precio mayorista desde 3 unidades combinando los que quieras. Envíos a todo el país.')
   const best = products.filter(p => p.bestseller), fresh = newest(products, home.new_order), sim = [...best, ...products].filter((p, i, a) => a.indexOf(p) === i && buyable(p) && (p.price_retail ?? 0) > 0).slice(0, 6)
   const count = new Map<string, number>(); products.forEach(p => count.set(p.brand, (count.get(p.brand) ?? 0) + 1))
   // Las marcas y la categoría con más perfumes van primero.
   const brands = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), cats = categories.map((c, i) => ({ c, i, n: products.filter(p => p.category === c.slug).length })).sort((a, b) => b.n - a.n)
-  const ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
-  const map = `https://www.google.com/maps?q=${encodeURIComponent(s.map_query)}&z=13&hl=es-419&output=embed`, mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.map_query)}`
   return <><Hero />
-    <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{t}</b><span>{d}</span></li>)}</ul>
+    <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{i === 'years' ? <Link to="/#nosotros">{t}</Link> : t}</b><span>{d}</span></li>)}</ul>
     <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link>)}</section>
     <section className="brands" aria-labelledby="t-marcas"><div className="wrap"><h2 id="t-marcas">Comprá por marca</h2><ul>{brands.map(([b, n]) => <li key={b}><Link to={`/catalogo?marca=${encodeURIComponent(b)}`} aria-label={`${b}, ${plural(n)}`}>{b}<small>{n}</small></Link></li>)}</ul></div></section>
     {best.length > 0 && <section className="wrap sec" id="mas-elegidos"><div className="head"><h2>Los más elegidos{IS_DEMO && <small>Selección provisoria</small>}</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div>
@@ -104,19 +148,9 @@ export function Home() {
     <HowTo />
     {fresh.length > 0 && <Fresh list={fresh} />}
     <Advice />
-    <section className="about" id="nosotros"><div className="wrap"><div className="about-pics">{home.founder_photo || home.business_photo || IS_DEMO ? <><Pic src={home.founder_photo} alt="Fundador de MURI" label="Acá va la foto del fundador" /><Pic src={home.business_photo} alt="El depósito de MURI" label="Acá va una foto del negocio" /></> : <Logo full />}</div>
-      <div><h2>{home.about_title}</h2><p>{home.about_text}</p><dl>{stats.map((x, i) => <div key={i}><dd>{x.value}</dd><dt>{x.label}</dt></div>)}</dl></div></div></section>
-    {(ml || IS_DEMO) && <section className="wrap ml" id="mercado-libre"><div><h2>También nos encontrás en Mercado Libre</h2><p>Mirá nuestra reputación y las opiniones de quienes ya compraron.</p></div>
-      {(s.ml_sales || s.ml_reputation) ? <dl>{s.ml_sales && <div><dd>{s.ml_sales}</dd><dt>ventas concretadas</dt></div>}{s.ml_reputation && <div><dd>{s.ml_reputation}</dd><dt>reputación</dt></div>}</dl> : <Pending>Acá van tus ventas y tu reputación reales</Pending>}
-      {ml ? <a className="btn" href={ml} target="_blank" rel="noopener noreferrer">Ver la tienda</a> : <Pending>Falta el enlace</Pending>}</section>}
-    {(testimonials.length > 0 || IS_DEMO) && <section className="wrap sec" id="experiencias"><div className="head"><h2>Lo que cuentan quienes compraron</h2></div>
-      {testimonials.length ? <Rail label="Experiencias de clientes" className="quotes">{testimonials.map((t, i) => <figure key={i}>{t.image && <img src={asset(t.image)} alt={`Captura de ${t.name}`} loading="lazy" />}{t.text && <blockquote>{t.text}</blockquote>}<figcaption><b>{t.name}</b>{t.source}</figcaption></figure>)}</Rail>
-        : <div className="quote-slots"><Pending>Testimonio de un cliente</Pending><Pending>Captura de una historia de Instagram</Pending><Pending>Foto de una compra recibida</Pending></div>}</section>}
-    {(ig || IS_DEMO) && <section className="wine insta" id="instagram"><div className="wrap"><div><h2>{home.instagram_title}</h2><p>{home.instagram_text}</p>{ig ? <a className="btn cream" href={ig} target="_blank" rel="noopener noreferrer">Seguinos en Instagram</a> : <Pending>Falta el enlace a tu perfil de Instagram</Pending>}</div>
-      <div className="insta-grid">{home.instagram_images.length ? home.instagram_images.slice(0, 6).map((x, i) => <figure key={i}><img src={asset(x.image)} alt={x.label} loading="lazy" />{x.label && <figcaption>{x.label}</figcaption>}</figure>) : ['Historia destacada', 'Contenido educativo', 'Novedades', 'Historia destacada', 'Consejos', 'Clientes'].map((x, i) => <Pending key={i}>{x}</Pending>)}</div></div></section>}
-    <section className="wrap ship" id="envios"><h2>Cómo te llega</h2><svg viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true"><path d="M20 140C200 10 760 -30 980 120" pathLength={100} /></svg><ol>{[['truck', 'Envíos a todo el país', s.shipping_text], ['bolt', 'Entregas en el día', s.sameday_text], ['pin', 'Retiro presencial', s.pickup_text]].map(([i, t, d]) => <li key={t}><Icon n={i} /><h3>{t}</h3><p>{d}</p></li>)}</ol></section>
-    <section className="place" id="ubicacion"><div className="map">{IS_PREVIEW ? <div className="map-off"><Star /><b>Remedios de Escalada</b><span>El mapa de Google se activa en la web publicada; en esta vista previa está bloqueado.</span></div> : <iframe title="Mapa de Remedios de Escalada" src={map} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />}</div>
-      <div className="place-text"><h2>Estamos en Remedios de Escalada</h2><p>Nuestro depósito está en Zona Sur, Buenos Aires. El retiro es siempre con coordinación previa: te pasamos la dirección exacta y el horario por WhatsApp.</p><div className="row"><WaButton text="Hola, MURI. Quiero coordinar un retiro en Remedios de Escalada.">Coordinar retiro</WaButton><a className="btn ghost" href={mapLink} target="_blank" rel="noopener noreferrer">Ver la zona</a></div></div></section>
+    <About />
+    <Proof />
+    <Delivery />
     <section className="wrap faq" id="preguntas"><div><h2>Preguntas frecuentes</h2><p>¿Te quedó una duda? Respondemos personalmente.</p><WaButton className="btn ghost" text="Hola, MURI. Tengo una consulta.">Preguntar por WhatsApp</WaButton></div><div>{faqs.map((f, i) => <details key={i} name="faq" open={!i}><summary>{f.q}<Icon n="plus" /></summary><p>{f.a}</p></details>)}</div></section>
   </>
 }

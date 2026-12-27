@@ -5,6 +5,7 @@ import { IS_DEMO } from '../lib/api.ts'
 import { TIERS, nextStep, tierFor, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { Product } from '../lib/types.ts'
+import { waOk } from '../lib/content.ts'
 import { asset, availability, buyable, money, title, waLink } from '../lib/util.ts'
 
 export function Logo({ full }: { full?: boolean }) {
@@ -31,8 +32,13 @@ export function Money({ v }: { v: number }) {
 }
 export const Pending = ({ children, className = '' }: { children: ReactNode; className?: string }) => IS_DEMO ? <div className={'pending ' + className}><Star /><span>{children}</span></div> : null
 export function WaButton({ text, children, className = 'btn' }: { text: string; children: ReactNode; className?: string }) {
-  const { content } = useStore()
-  return <a className={className} href={waLink(content.settings.whatsapp, text)} target="_blank" rel="noopener noreferrer"><WaIcon />{children}</a>
+  const wa = useWa()
+  return wa.on ? <a className={className} {...wa.to(text)}><WaIcon />{children}</a> : null
+}
+/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración se abre sin destinatario y se avisa. */
+export function useWa() {
+  const { content, toast } = useStore(), ok = waOk(content.settings.whatsapp)
+  return { ok, on: ok || IS_DEMO, to: (text: string) => ({ href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer', onClick: ok ? undefined : () => toast('Demostración: WhatsApp se abre sin destinatario.') }) }
 }
 const FLASK = 12
 export const flask = (p: Product) => { let h = 11228; for (const c of p.slug) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `img/frasco-${String(((h ^ (h >>> 15)) >>> 0) % FLASK + 1).padStart(2, '0')}.webp` }
@@ -43,6 +49,9 @@ export function Qty({ value, onChange, max, label }: { value: number; onChange: 
   return <div className="qty" role="group" aria-label={`Cantidad de ${label}`}><button type="button" onClick={() => onChange(value - 1)} aria-label="Quitar uno"><Icon n="minus" /></button><input inputMode="numeric" aria-label="Cantidad" value={value} onChange={e => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} /><button type="button" onClick={() => onChange(value + 1)} disabled={max != null && value >= max} aria-label="Agregar uno"><Icon n="plus" /></button></div>
 }
 export function Avail({ p }: { p: Product }) { const a = availability(p); return <span className={'avail ' + a.k}>{a.t}</span> }
+
+/** Consultar por un perfume que no se puede agregar; sin WhatsApp, lleva a la ficha. */
+export const Consult = ({ p }: { p: Product }) => useWa().on ? <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}>Consultar</WaButton> : <Link className="btn ghost small" to={`/producto/${p.slug}`}>Ver ficha</Link>
 
 export function Card({ p }: { p: Product }) {
   const { add, qtyOf, setQty, sum } = useStore(), q = qtyOf(p.slug), now = unitPrice(p, sum.tier), w = unitPrice(p, 2), a = unitPrice(p, 3)
@@ -56,7 +65,7 @@ export function Card({ p }: { p: Product }) {
         <p className={now < p.price_retail! ? 'price-note save' : 'price-note'}>{now < p.price_retail! ? <>Ahorrás {money(p.price_retail! - now)}<i> c/u</i></> : 'Precio por unidad'}</p>
         <dl className="mini"><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd>{money(w!)}</dd></div><div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd>{money(a!)}</dd></div></dl></>}
       <Avail p={p} />
-      {!buyable(p) ? <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}>Consultar</WaButton>
+      {!buyable(p) ? <Consult p={p} />
         : q ? <Qty value={q} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} />
         : <button className="btn small" onClick={e => add(p, 1, e.currentTarget)}><Icon n="plus" />Agregar</button>}
     </div></article>
