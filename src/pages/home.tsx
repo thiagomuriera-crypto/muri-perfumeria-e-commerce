@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Card, Icon, Logo, Money, Pending, Photo, Qty, Rail, Star, TierArc, WaButton, photo } from '../components/ui.tsx'
+import { IS_DEMO, IS_PREVIEW } from '../lib/api.ts'
+import { unitPrice } from '../lib/pricing.ts'
+import { useStore } from '../lib/store.tsx'
+import type { Product } from '../lib/types.ts'
+import { asset, buyable, money, plural, safeUrl } from '../lib/util.ts'
+import { useMeta } from './product.tsx'
+
+function Hero() {
+  const { content: { banners } } = useStore(), box = useRef<HTMLDivElement>(null), [i, setI] = useState(0), [hold, setHold] = useState(false), n = banners.length
+  const go = (k: number) => { const b = box.current; b?.scrollTo({ left: ((k + n) % n) * b.clientWidth, behavior: 'smooth' }) }
+  useEffect(() => { if (hold || n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const t = setTimeout(() => { if (!document.hidden) go(i + 1) }, 7000); return () => clearTimeout(t) })
+  return <section className="hero" aria-roledescription="carrusel" aria-label="Destacados" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+    <div className="slides" ref={box} onScroll={e => { const k = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); if (k !== i) setI(k) }}>{banners.map((b, k) => { const H = k ? 'h2' : 'h1'; return <div className={`slide ${b.dark ? 'dark' : ''} ${k === i ? 'on' : ''}`} key={k} role="group" aria-label={`${k + 1} de ${n}`} inert={k !== i}>
+      <picture><source media="(max-width: 760px)" srcSet={asset(b.image_mobile || b.image)} /><img src={asset(b.image)} alt="" width={2000} height={1000} fetchPriority={k ? 'low' : 'high'} loading={k ? 'lazy' : 'eager'} /></picture>
+      <div className="wrap"><div className="hero-text"><H>{b.title}</H><p>{b.text}</p><div className="row">{b.buttons.map((x, j) => <Link key={j} className={j ? 'btn line' : 'btn'} to={x.to}>{x.label}</Link>)}</div></div></div></div> })}</div>
+    {n > 1 && <div className={`hero-nav ${banners[i]?.dark ? 'dark' : ''}`}><button onClick={() => go(i - 1)} aria-label="Banner anterior"><Icon n="left" /></button>{banners.map((_, k) => <button key={k} className={k === i ? 'pip on' : 'pip'} onClick={() => go(k)} aria-label={`Ver banner ${k + 1}`} aria-current={k === i} />)}<button onClick={() => go(i + 1)} aria-label="Banner siguiente"><Icon n="right" /></button></div>}
+  </section>
+}
+const PERKS = [['seal', 'Perfumes originales', 'Árabes y de diseñador'], ['layers', 'Precio por cantidad', 'Combinás modelos y marcas'], ['truck', 'Envíos a todo el país', 'En el día según la zona'], ['chat', 'Asesoramiento personal', 'Te ayudamos a elegir']]
+
+function Simulator({ list }: { list: Product[] }) {
+  const { content: { home }, add, setCartOpen } = useStore(), [u, setU] = useState(3), pick = list.slice(0, u), tier = u >= 6 ? 3 : u >= 3 ? 2 : 1
+  const retail = pick.reduce((s, p) => s + p.price_retail!, 0), total = pick.reduce((s, p) => s + unitPrice(p, tier)!, 0)
+  return <section className="wine sim" id="mayorista"><div className="wrap"><div className="sim-text"><h2>{home.wholesale_title}</h2><p>{home.wholesale_text}</p><TierArc units={u} note={false} />
+      <div className="row"><Qty value={u} onChange={n => setU(Math.max(1, Math.min(list.length, n || 1)))} max={list.length} label="perfumes en el ejemplo" /><span>Probá con distintas cantidades</span></div></div>
+    <div className="sim-box"><ul>{list.map((p, k) => <li key={p.slug} className={k < u ? 'on' : ''}><button onClick={() => setU(k + 1)} aria-label={`Ejemplo con ${plural(k + 1)}`}><img src={asset(photo(p))} alt="" loading="lazy" width={160} height={192} /></button><span>{p.name}</span><b>{k < u ? <Money v={unitPrice(p, tier)!} /> : money(p.price_retail!)}</b></li>)}</ul>
+      <dl><div><dt>Precio minorista</dt><dd className={total < retail ? 'cut' : ''}><Money v={retail} /></dd></div><div><dt>Ahorrás</dt><dd><Money v={retail - total} /></dd></div><div className="big"><dt>Pagás por {plural(u)}</dt><dd><Money v={total} /></dd></div></dl>
+      <button className="btn cream wide" onClick={() => { pick.forEach(p => add(p)); setCartOpen(true) }}>Agregar esta combinación</button></div></div></section>
+}
+const ASK: [string, string[]][] = [['Es para', ['mí', 'un regalo', 'revender']], ['Lo usaría', ['todos los días', 'de noche', 'en una ocasión especial']], ['Me gustan los perfumes', ['dulces', 'frescos', 'intensos', 'florales', 'no sé todavía']]]
+function Advice() {
+  const { content: { home } } = useStore(), [s, set] = useState<string[]>(['mí', 'todos los días', 'dulces'])
+  const msg = `Hola, MURI. Necesito ayuda para elegir. ${ASK.map(([k], i) => i === 2 && s[2] === 'no sé todavía' ? 'Todavía no sé qué tipo de perfume me gusta' : `${k} ${s[i]}`).join('. ')}. ¿Qué me recomiendan?`
+  return <section className="wrap advice" id="asesoramiento"><div><h2>{home.advice_title}</h2><p>{home.advice_text}</p>{ASK.map(([k, o], i) => <fieldset key={k}><legend>{k}…</legend>{o.map(x => <label key={x} className="chip"><input type="radio" name={'a' + i} checked={s[i] === x} onChange={() => set(v => v.map((y, j) => j === i ? x : y))} />{x}</label>)}</fieldset>)}</div>
+    <div className="chat"><p className="bubble" key={msg}>{msg}</p><WaButton text={msg}>Enviar esta consulta</WaButton></div></section>
+}
+const Pic = ({ src, alt, label }: { src: string; alt: string; label: string }) => src ? <img src={asset(src)} alt={alt} loading="lazy" /> : <Pending>{label}</Pending>
+
+export function Home() {
+  const { products, categories, content: { home, settings: s, stats, testimonials, faqs } } = useStore()
+  useMeta('MURI Perfumería', 'Perfumes árabes y de diseñador originales. Precio mayorista desde 3 unidades combinando los que quieras. Envíos a todo el país.')
+  const best = products.filter(p => p.bestseller), fresh = products.filter(p => p.is_new), sim = [...best, ...products].filter((p, i, a) => a.indexOf(p) === i && buyable(p) && (p.price_retail ?? 0) > 0).slice(0, 6)
+  const brands = [...new Set(products.map(p => p.brand))].sort(), [hot, ...rest] = fresh, ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
+  const map = `https://www.google.com/maps?q=${encodeURIComponent(s.map_query)}&z=13&hl=es-419&output=embed`, mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.map_query)}`
+  return <><Hero />
+    <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{t}</b><span>{d}</span></li>)}</ul>
+    <section className="cats" aria-label="Categorías">{categories.map((c, i) => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`} className={i % 2 ? 'cat' : 'cat dark'}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><span><b>{c.name}</b>Ver {plural(products.filter(p => p.category === c.slug).length)}</span></Link>)}</section>
+    <div className="brands" aria-label="Marcas">{brands.map(b => <Link key={b} to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}</Link>)}</div>
+    {best.length > 0 && <section className="wrap sec"><div className="head"><h2>Los más elegidos</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div><Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}</Rail></section>}
+    {sim.length >= 6 && <Simulator list={sim} />}
+    {hot && <section className="wrap sec fresh" id="novedades"><div className="head"><h2>Recién llegados</h2><Link to="/catalogo?ver=nuevos">Ver novedades</Link></div><div className="fresh-grid"><Link to={`/producto/${hot.slug}`} className="fresh-hot"><Photo p={hot} /><div><p>{hot.brand}</p><h3>{hot.name}</h3>{hot.description && <p>{hot.description}</p>}<b>{hot.price_retail ? money(unitPrice(hot, 1)!) : 'Consultar precio'}</b></div></Link>
+      <ul>{rest.slice(0, 5).map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}><span className="thumb"><Photo p={p} /></span><span><small>{p.brand}</small><b>{p.name}</b></span><em>{p.price_retail ? money(unitPrice(p, 1)!) : 'Consultar'}</em></Link></li>)}</ul></div></section>}
+    <Advice />
+    <section className="about" id="nosotros"><div className="wrap"><div className="about-pics">{home.founder_photo || home.business_photo || IS_DEMO ? <><Pic src={home.founder_photo} alt="Fundador de MURI" label="Acá va la foto del fundador" /><Pic src={home.business_photo} alt="El depósito de MURI" label="Acá va una foto del negocio" /></> : <Logo full />}</div>
+      <div><h2>{home.about_title}</h2><p>{home.about_text}</p><dl>{stats.map((x, i) => <div key={i}><dd>{x.value}</dd><dt>{x.label}</dt></div>)}</dl></div></div></section>
+    {(ml || IS_DEMO) && <section className="wrap ml" id="mercado-libre"><div><h2>También nos encontrás en Mercado Libre</h2><p>Mirá nuestra reputación y las opiniones de quienes ya compraron.</p></div>
+      {(s.ml_sales || s.ml_reputation) ? <dl>{s.ml_sales && <div><dd>{s.ml_sales}</dd><dt>ventas concretadas</dt></div>}{s.ml_reputation && <div><dd>{s.ml_reputation}</dd><dt>reputación</dt></div>}</dl> : <Pending>Acá van tus ventas y tu reputación reales</Pending>}
+      {ml ? <a className="btn" href={ml} target="_blank" rel="noopener noreferrer">Ver la tienda</a> : <Pending>Falta el enlace</Pending>}</section>}
+    {(testimonials.length > 0 || IS_DEMO) && <section className="wrap sec" id="experiencias"><div className="head"><h2>Lo que cuentan quienes compraron</h2></div>
+      {testimonials.length ? <Rail label="Experiencias de clientes" className="quotes">{testimonials.map((t, i) => <figure key={i}>{t.image && <img src={asset(t.image)} alt={`Captura de ${t.name}`} loading="lazy" />}{t.text && <blockquote>{t.text}</blockquote>}<figcaption><b>{t.name}</b>{t.source}</figcaption></figure>)}</Rail>
+        : <div className="quote-slots"><Pending>Testimonio de un cliente</Pending><Pending>Captura de una historia de Instagram</Pending><Pending>Foto de una compra recibida</Pending></div>}</section>}
+    {(ig || IS_DEMO) && <section className="wine insta" id="instagram"><div className="wrap"><div><h2>{home.instagram_title}</h2><p>{home.instagram_text}</p>{ig ? <a className="btn cream" href={ig} target="_blank" rel="noopener noreferrer">Seguinos en Instagram</a> : <Pending>Falta el enlace a tu perfil de Instagram</Pending>}</div>
+      <div className="insta-grid">{home.instagram_images.length ? home.instagram_images.slice(0, 6).map((x, i) => <figure key={i}><img src={asset(x.image)} alt={x.label} loading="lazy" />{x.label && <figcaption>{x.label}</figcaption>}</figure>) : ['Historia destacada', 'Contenido educativo', 'Novedades', 'Historia destacada', 'Consejos', 'Clientes'].map((x, i) => <Pending key={i}>{x}</Pending>)}</div></div></section>}
+    <section className="wrap ship" id="envios"><h2>Cómo te llega</h2><svg viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true"><path d="M20 140C200 10 760 -30 980 120" pathLength={100} /></svg><ol>{[['truck', 'Envíos a todo el país', s.shipping_text], ['bolt', 'Entregas en el día', s.sameday_text], ['pin', 'Retiro presencial', s.pickup_text]].map(([i, t, d]) => <li key={t}><Icon n={i} /><h3>{t}</h3><p>{d}</p></li>)}</ol></section>
+    <section className="place" id="ubicacion"><div className="map">{IS_PREVIEW ? <div className="map-off"><Star /><b>Remedios de Escalada</b><span>El mapa de Google se activa en la web publicada; en esta vista previa está bloqueado.</span></div> : <iframe title="Mapa de Remedios de Escalada" src={map} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />}</div>
+      <div className="place-text"><h2>Estamos en Remedios de Escalada</h2><p>Nuestro depósito está en Zona Sur, Buenos Aires. El retiro es siempre con coordinación previa: te pasamos la dirección exacta y el horario por WhatsApp.</p><div className="row"><WaButton text="Hola, MURI. Quiero coordinar un retiro en Remedios de Escalada.">Coordinar retiro</WaButton><a className="btn ghost" href={mapLink} target="_blank" rel="noopener noreferrer">Ver la zona</a></div></div></section>
+    <section className="wrap faq" id="preguntas"><div><h2>Preguntas frecuentes</h2><p>¿Te quedó una duda? Respondemos personalmente.</p><WaButton className="btn ghost" text="Hola, MURI. Tengo una consulta.">Preguntar por WhatsApp</WaButton></div><div>{faqs.map((f, i) => <details key={i} name="faq" open={!i}><summary>{f.q}<Icon n="plus" /></summary><p>{f.a}</p></details>)}</div></section>
+  </>
+}

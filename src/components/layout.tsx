@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { IS_DEMO, IS_PREVIEW, api, errorText } from '../lib/api.ts'
+import { nextStep, tierName, unitPrice } from '../lib/pricing.ts'
+import { useStore } from '../lib/store.tsx'
+import type { OrderResult } from '../lib/types.ts'
+import { asset, money, norm, orderMessage, plural, safeUrl, title, waLink } from '../lib/util.ts'
+import { Icon, Logo, Money, Qty, Star, TierArc, WaButton, WaIcon, photo, useDialog } from './ui.tsx'
+
+const NAV = [['/', 'Inicio'], ['/catalogo?cat=arabes', 'Perfumes árabes'], ['/catalogo?cat=disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
+
+export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFocus?: boolean; id: string }) {
+  const { products } = useStore(), nav = useNavigate(), [q, setQ] = useState(''), [open, setOpen] = useState(false), [i, setI] = useState(-1), box = useRef<HTMLFormElement>(null)
+  const hits = useMemo(() => { const w = norm(q).split(/\s+/).filter(Boolean); return w.length ? products.filter(p => { const t = norm([p.brand, p.name, p.family, ...p.notes_top, ...p.notes_heart, ...p.notes_base].join(' ')); return w.every(x => t.includes(x)) }) : [] }, [q, products])
+  const top = hits.slice(0, 6), go = (to: string) => { nav(to); setOpen(false); setQ(''); setI(-1); (document.activeElement as HTMLElement)?.blur(); onDone?.() }
+  const show = open && q.trim() !== ''
+  return <form ref={box} className="search" role="search" onSubmit={e => { e.preventDefault(); if (top[i]) go(`/producto/${top[i].slug}`); else if (q.trim()) go(`/catalogo?q=${encodeURIComponent(q.trim())}`) }} onBlur={e => { if (!box.current?.contains(e.relatedTarget)) setOpen(false) }}>
+    <Icon n="search" /><input id={id} type="search" autoComplete="off" autoFocus={autoFocus} placeholder="Buscá tu perfume" aria-label="Buscar perfumes" role="combobox" aria-expanded={show} aria-controls={id + '-list'} aria-activedescendant={i >= 0 ? `${id}-${i}` : undefined} value={q}
+      onFocus={() => setOpen(true)} onChange={e => { setQ(e.target.value); setOpen(true); setI(-1) }} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(x + 1, top.length - 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setI(x => Math.max(x - 1, -1)) } if (e.key === 'Escape') setOpen(false) }} />
+    {show && <div className="results" id={id + '-list'} role="listbox">
+      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><img src={asset(photo(p))} alt="" width={44} height={52} /><span><b>{p.name}</b>{p.brand}</span><em>{p.price_retail ? money(unitPrice(p, 1)!) : 'Consultar'}</em></button>)}
+      {hits.length > 6 && <button type="submit" className="more">Ver los {hits.length} resultados</button>}
+      {!hits.length && <p>No encontramos “{q}”. Probá con otra marca o nota.</p>}</div>}
+  </form>
+}
+
+function Header() {
+  const { sum, setCartOpen, content, products } = useStore(), [menu, setMenu] = useState(false), [find, setFind] = useState(false), loc = useLocation(), d = useDialog(menu, () => setMenu(false))
+  useEffect(() => { setMenu(false); setFind(false) }, [loc])
+  const here = loc.pathname + loc.search, bar = content.settings.bar.filter(Boolean), brands = [...new Set(products.map(p => p.brand))].sort()
+  return <><div className="topbar"><div style={{ '--n': bar.length } as React.CSSProperties}>{bar.map(b => <span key={b}>{b}</span>)}</div></div>
+    <header className="header"><div className="wrap header-row">
+      <button className="ico only-m" onClick={() => setMenu(true)} aria-label="Abrir menú"><Icon n="menu" /></button>
+      <Link to="/" className="brandmark" aria-label="MURI, ir al inicio"><Logo /></Link>
+      <nav aria-label="Principal">{NAV.map(([to, t]) => <NavLink key={to} to={to} className={() => here === to ? 'on' : ''} aria-current={here === to ? 'page' : undefined}>{t}</NavLink>)}</nav>
+      <div className="only-d"><Search id="buscar" /></div>
+      <button className="ico only-m" onClick={() => setFind(v => !v)} aria-label="Buscar" aria-expanded={find}><Icon n={find ? 'close' : 'search'} /></button>
+      <button className="ico cart-btn" data-cart onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${plural(sum.units)}`}><Icon n="bag" />{sum.units > 0 && <b key={sum.units}>{sum.units}</b>}</button>
+    </div>{find && <div className="wrap find"><Search id="buscar-m" autoFocus onDone={() => setFind(false)} /></div>}</header>
+    <dialog className="drawer left" {...d} aria-label="Menú"><div className="drawer-in menu"><div className="drawer-head"><Logo /><button className="ico" onClick={() => setMenu(false)} aria-label="Cerrar menú"><Icon n="close" /></button></div>
+      {NAV.map(([to, t]) => <Link key={to} to={to} onClick={() => setMenu(false)}>{t}</Link>)}<Link to="/#mayorista" onClick={() => setMenu(false)}>Precios mayoristas</Link>
+      <p>Marcas</p><div className="chips">{brands.map(b => <Link key={b} className="chip" to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}</Link>)}</div></div></dialog></>
+}
+
+function Cart() {
+  const { cartOpen, setCartOpen, lines, sum, setQty, clear, content, reload, toast } = useStore(), close = () => setCartOpen(false), d = useDialog(cartOpen, close)
+  const [name, setName] = useState(''), [delivery, setDelivery] = useState('coordinar'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState<{ o: OrderResult; msg: string } | null>(null), key = useRef('')
+  const sig = lines.map(l => l.product.slug + l.qty).join()
+  useEffect(() => { key.current = crypto.randomUUID(); setError('') }, [sig])
+  useEffect(() => { if (sig) setDone(null) }, [sig])
+  async function send() {
+    setBusy(true); setError('')
+    const tab = IS_PREVIEW ? null : window.open('', '_blank')
+    try {
+      const o = await (await api()).createOrder(lines.map(l => ({ slug: l.product.slug, qty: l.qty })), key.current, sum.total, name.trim(), delivery), msg = orderMessage(o, name.trim(), delivery)
+      if (tab) { tab.opener = null; tab.location.href = waLink(content.settings.whatsapp, msg) }
+      clear(); setDone({ o, msg })
+    } catch (e) { tab?.close(); const t = errorText(e); await reload().catch(() => { }); setError(t) } finally { setBusy(false) }
+  }
+  return <dialog className="drawer right" {...d} aria-label="Carrito"><div className="drawer-in cart">
+    <div className="drawer-head"><h2>Tu pedido{sum.units > 0 && <small>{plural(sum.units)}</small>}</h2><button className="ico" onClick={close} aria-label="Cerrar carrito"><Icon n="close" /></button></div>
+    {done ? <div className="done"><Star /><h3>Pedido N.º {done.o.number} listo para enviar</h3><p>Mandanos este mensaje para que verifiquemos la disponibilidad. La venta se confirma cuando coordinamos el pago y la entrega.</p>
+      <pre>{done.msg}</pre><a className="btn wide" href={waLink(content.settings.whatsapp, done.msg)} target="_blank" rel="noopener noreferrer"><WaIcon />Abrir WhatsApp</a>
+      <button className="btn ghost wide" onClick={() => navigator.clipboard.writeText(done.msg).then(() => toast('Mensaje copiado.'), () => toast('No se pudo copiar. Seleccioná el texto a mano.'))}>Copiar mensaje</button>
+      {IS_DEMO && !content.settings.whatsapp && <p className="hint">Demostración: falta cargar el número de WhatsApp, así que se abre sin destinatario.</p>}</div>
+    : !lines.length ? <div className="empty"><TierArc units={0} /><p>Tu carrito está vacío.</p><Link className="btn" to="/catalogo" onClick={close}>Explorar catálogo</Link></div>
+    : <><div className="cart-scroll"><TierArc units={sum.units} />
+      <ul className="lines">{lines.map(({ product: p, qty }) => { const u = unitPrice(p, sum.tier)!, r = p.price_retail!; return <li key={p.slug}><Link to={`/producto/${p.slug}`} onClick={close}><img src={asset(photo(p))} alt="" width={72} height={86} /></Link><div><p className="brand">{p.brand}</p><Link to={`/producto/${p.slug}`} onClick={close}><b>{p.name}</b></Link><p className="unit"><Money v={u} /> c/u{u < r && <s>{money(r)}</s>}</p><div className="line-foot"><Qty value={qty} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} /><button className="ico" aria-label={`Eliminar ${title(p)}`} onClick={() => setQty(p.slug, 0)}><Icon n="trash" /></button></div></div>
+        <div className="sub"><Money v={u * qty} />{u < r && <small>Ahorrás {money((r - u) * qty)}</small>}</div></li> })}</ul>
+      <div className="order-form"><label htmlFor="c-name">Tu nombre <small>(opcional)</small></label><input id="c-name" maxLength={80} autoComplete="given-name" value={name} onChange={e => setName(e.target.value)} />
+        <fieldset><legend>¿Cómo lo querés recibir?</legend>{[['envio', 'Envío'], ['retiro', 'Retiro'], ['coordinar', 'Lo vemos']].map(([v, t]) => <label key={v}><input type="radio" name="delivery" checked={delivery === v} onChange={() => setDelivery(v)} />{t}</label>)}</fieldset></div></div>
+      <div className="cart-foot"><dl>{sum.savings > 0 && <><div><dt>A precio minorista</dt><dd><s>{money(sum.retail)}</s></dd></div><div className="save"><dt>Estás ahorrando</dt><dd><Money v={sum.savings} /></dd></div></>}<div className="total"><dt>Total <small>{tierName(sum.tier)}</small></dt><dd><Money v={sum.total} /></dd></div></dl>
+        {error && <p className="error" role="alert">{error}</p>}<button className="btn wide" onClick={send} disabled={busy}><WaIcon />{busy ? 'Verificando…' : 'Finalizar pedido por WhatsApp'}</button><p className="hint">No se cobra nada acá. El pago y la entrega se coordinan por WhatsApp.</p></div></>}
+  </div></dialog>
+}
+
+function Footer() {
+  const { content: { settings: s }, categories } = useStore()
+  return <footer className="footer"><div className="wrap"><Logo full /><div><h2>Catálogo</h2>{categories.map(c => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`}>{c.name}</Link>)}<Link to="/catalogo?ver=nuevos">Nuevos ingresos</Link><Link to="/catalogo?ver=ofertas">Ofertas</Link></div>
+    <div><h2>Comprar</h2><Link to="/#mayorista">Precios mayoristas</Link><Link to="/#envios">Envíos y retiro</Link><Link to="/#preguntas">Preguntas frecuentes</Link><Link to="/#nosotros">Quiénes somos</Link></div>
+    <div><h2>Contacto</h2><WaButton className="" text="Hola, MURI. Quiero hacer una consulta.">WhatsApp</WaButton>{safeUrl(s.instagram_url) && <a href={safeUrl(s.instagram_url)} target="_blank" rel="noopener noreferrer">Instagram</a>}{safeUrl(s.mercadolibre_url) && <a href={safeUrl(s.mercadolibre_url)} target="_blank" rel="noopener noreferrer">Mercado Libre</a>}<span>Remedios de Escalada, Zona Sur, Buenos Aires</span></div></div>
+    <p className="wrap legal">MURI Perfumería. Las marcas mencionadas pertenecen a sus titulares.{IS_DEMO && <> <Link to="/admin">Panel administrativo</Link></>}</p></footer>
+}
+
+export function Layout() {
+  const { sum, toasts, content, cartOpen, setCartOpen } = useStore(), loc = useLocation()
+  useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key])
+  return <><a className="skip" href="#contenido">Ir al contenido</a>
+    {IS_DEMO && <div className="demo"><b>Primera versión para revisar.</b> Catálogo y precios de tu Excel. Son provisorios: las fotos, el precio desde 6 unidades y qué perfumes figuran como nuevos o más vendidos.</div>}
+    <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />
+    <div className="toasts" role="status">{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
+    {sum.units > 0 && !cartOpen && <button className="pill" onClick={() => setCartOpen(true)}><span className="pips" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < sum.units ? 'on' : ''} />)}</span><span>{sum.savings > 0 ? <>Estás ahorrando <Money v={sum.savings} /></> : nextStep(sum.units)}</span></button>}
+    <a className="wa-float" href={waLink(content.settings.whatsapp, 'Hola, MURI. Quiero hacer una consulta.')} target="_blank" rel="noopener noreferrer" aria-label="Escribinos por WhatsApp"><WaIcon /></a></>
+}

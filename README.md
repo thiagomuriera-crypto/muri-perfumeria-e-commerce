@@ -1,1 +1,31 @@
-# muri-perfumeria-e-commerce
+# MURI Perfumería
+
+Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify).
+
+## Dos modos
+- **Demostración** (sin variables de entorno): catálogo del Excel, todo se guarda en el navegador, panel sin contraseña, buscadores bloqueados (`noindex`).
+- **Real** (con `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`): la base valida precios, stock y permisos; el panel exige ingresar.
+
+## Comandos
+| | |
+|---|---|
+| `npm install` / `npm run dev` | desarrollo |
+| `npm test` | escalas, mensaje e importador |
+| `npm run test:db` | migración, permisos, stock y concurrencia en un Postgres local descartable |
+| `npm run build` | versión para Netlify, con una página HTML por perfume |
+| `npm run build:preview` | vista previa autocontenida |
+
+## Puesta en marcha (necesita autorización del dueño)
+1. Crear un proyecto de Supabase **nuevo**, exclusivo para MURI.
+2. Aplicar `supabase/migrations/0001_muri.sql` y luego `supabase/seed.sql`.
+3. En Authentication: desactivar el registro público, crear el usuario del dueño y activar MFA si está disponible.
+4. `insert into public.admins (user_id) values ('<uuid del usuario>');`
+5. En Netlify: cargar las variables de `.env.example`. La clave secreta (`service_role`) no se usa nunca.
+6. En el panel: WhatsApp, precio desde 6 unidades, stock, fotos, enlaces.
+Las páginas por perfume para buscadores se generan al compilar: volver a publicar después de cambios grandes de catálogo.
+
+## Reglas de negocio
+Escala según el total de perfumes (1-2, 3-5, 6+), sin acumular. Una oferta se aplica solo si es más baja que el precio de la escala. Sin precio avanzado cargado, desde 6 unidades rige el mayorista. `stock` vacío = "a confirmar": se puede pedir, pero no confirmar la venta. El stock baja una sola vez al confirmar y vuelve si se anula.
+
+## Datos
+El Excel de costos **no** está en el proyecto y los costos nunca se importan. Para regenerar el catálogo inicial: `python tools/catalogo_desde_excel.py archivo.xlsx`. Las notas olfativas de `tools/fichas_verificadas.json` salen de fichas publicadas por marcas y tiendas (diciembre 2026); revisarlas contra el envase. Las imágenes de `public/img` son renders propios e ilustrativos (`tools/render_bottles.py`).

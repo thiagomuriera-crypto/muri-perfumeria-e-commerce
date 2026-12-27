@@ -1,0 +1,24 @@
+export type Tier = 1 | 2 | 3
+export interface Product {
+  id?: string; slug: string; import_key: string; brand: string; name: string; category: string
+  gender: string | null; family: string | null; concentration: string | null; ml: number | null; description: string | null
+  notes_top: string[]; notes_heart: string[]; notes_base: string[]; intensity: string | null; longevity: string | null; occasions: string[]
+  price_retail: number | null; price_wholesale: number | null; price_advanced: number | null; offer_price: number | null
+  stock: number | null; active: boolean; featured: boolean; is_new: boolean; bestseller: boolean; images: string[]; created_at?: string
+}
+export interface Category { slug: string; name: string; position: number }
+export interface Button { label: string; to: string }
+export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[] }
+export interface Content {
+  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; bar: string[]; shipping_text: string; sameday_text: string; pickup_text: string; map_query: string }
+  banners: Banner[]
+  faqs: { q: string; a: string }[]
+  testimonials: { name: string; text: string; image: string; source: string }[]
+  stats: { value: string; label: string }[]
+  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string }[] }
+}
+export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
+export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }
+export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[] }
+export interface OrderResult { number: number; tier: Tier; units: number; total: number; savings: number; items: OrderItem[] }
+export interface Line { slug: string; qty: number }

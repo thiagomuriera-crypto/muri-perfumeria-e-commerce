@@ -1,0 +1,26 @@
+import type { OrderResult, Product } from './types.ts'
+import { tierName } from './pricing.ts'
+export const money = (n: number) => '$' + Math.round(n).toLocaleString('es-AR')
+export const title = (p: Pick<Product, 'brand' | 'name'>) => `${p.brand} ${p.name}`
+export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+export const slugify = (s: string) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const plural = (n: number) => `${n} ${n === 1 ? 'perfume' : 'perfumes'}`
+export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
+/** Solo deja pasar enlaces http(s): evita que un enlace cargado en el panel ejecute código. */
+export const safeUrl = (u: string) => /^https?:\/\//i.test(u.trim()) ? u.trim() : ''
+export const asset = (u: string) => /^(https?:|data:image\/|blob:)/.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, '')
+const DELIVERY: Record<string, string> = { envio: 'Quiero que me lo envíen.', retiro: 'Quiero retirarlo en persona.' }
+export function orderMessage(o: OrderResult, name: string, delivery: string) {
+  return [`Hola, MURI.${name ? ` Soy ${name}.` : ''} Quiero realizar el siguiente pedido:`, '', ...o.items.map(i => `• ${i.qty}x ${i.title} — ${money(i.unit_price * i.qty)}${i.qty > 1 ? ` (${money(i.unit_price)} c/u)` : ''}`), '',
+    `Cantidad total: ${plural(o.units)}.`, `Tarifa aplicada: ${tierName(o.tier)}.`, ...(o.savings > 0 ? [`Ahorro total: ${money(o.savings)}.`] : []), `Total del pedido: ${money(o.total)}.`, `Pedido N.º ${o.number}.`, '',
+    ...(DELIVERY[delivery] ? [DELIVERY[delivery]] : []), 'Quiero coordinar el pago y la entrega.'].join('\n')
+}
+export const availability = (p: Product) => p.price_retail == null ? { k: 'ask', t: 'Consultar precio' } : p.stock == null ? { k: 'tbc', t: 'Stock a confirmar' } : p.stock === 0 ? { k: 'out', t: 'Sin stock' } : p.stock <= 3 ? { k: 'low', t: p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades` } : { k: 'in', t: 'Disponible' }
+export const buyable = (p: Product) => p.active && p.price_retail != null && p.stock !== 0
+/** Reduce y pasa a WebP antes de subir. */
+export async function shrink(file: File, max = 1400): Promise<Blob> {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Usá una imagen JPG, PNG o WebP.')
+  const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen.')), 'image/webp', .85))
+}
