@@ -14,6 +14,7 @@ B(){ echo "$1=node tests/$1.cjs ${2:-}"; }
 grupo "unitarias=node --test --test-reporter=tap tests/*.test.ts" "base=bash tests/base.sh" "$(B rutas)" "$(B novedades)"
 grupo "$(B portada)" "$(B tarjetas)" "$(B confianza)"
 grupo "$(B mayorista)" "$(B carrito)"
+grupo "$(B preparacion)"
 grupo "$(B catalogo)" "$(B panel)"
 grupo "$(B produccion)" "$(B recorrido "${EXCEL:+\"$EXCEL\"}")"
 grupo "anchos=node tests/auditoria.cjs anchos" "enlaces=node tests/auditoria.cjs enlaces" "teclado=node tests/auditoria.cjs teclado"

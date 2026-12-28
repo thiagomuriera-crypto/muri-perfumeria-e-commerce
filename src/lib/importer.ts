@@ -1,4 +1,4 @@
-import { EMPTY, applyChanges, creation, diff, duplicateOf, newSlug, productError, type Change } from './products.ts'
+import { EMPTY, creation, diff, duplicateOf, newSlug, productError, type Change } from './products.ts'
 import { toCent } from './pricing.ts'
 import type { Category, Product } from './types.ts'
 import { money, priceText, slugify, title } from './util.ts'
@@ -79,15 +79,3 @@ export const toCsv = (l: Product[]) => '\uFEFF' + [['Identificador', 'Producto',
 const sheet = (l: Product[], heads: string[]) => '\uFEFF' + [['Identificador', 'Producto', ...heads], ...l.map(p => [p.slug, title(p), ...heads.map(() => '')])].map(r => r.map(cell).join(';')).join('\r\n')
 export const stockSheet = (l: Product[]) => sheet(l, ['Stock'])
 export const priceSheet = (l: Product[]) => sheet(l.filter(p => p.price_retail == null), ['Precio minorista', 'Precio mayorista'])
-export const toBackup = (l: Product[], date: string) => JSON.stringify({ app: 'muri', tipo: 'productos', version: 1, fecha: date, productos: l.map(p => { const c = creation(p); return { slug: p.slug, import_key: p.import_key, ...c.set } }) }, null, 1)
-/** Cambios necesarios para volver al respaldo. No borra lo creado después, y el stock solo vuelve si se pide. */
-export function fromBackup(text: string, current: Product[], categories: Category[], stock: boolean): Change[] {
-  let raw: { app?: string; tipo?: string; version?: number; productos?: unknown }; try { raw = JSON.parse(text) } catch { throw new Error('Ese archivo no es un respaldo de MURI.') }
-  if (raw?.app !== 'muri' || raw.tipo !== 'productos' || raw.version !== 1 || !Array.isArray(raw.productos) || raw.productos.length > 1000) throw new Error('Ese archivo no es un respaldo de MURI.')
-  const out = (raw.productos as Product[]).flatMap(b => {
-    if (!b || typeof b !== 'object' || typeof b.slug !== 'string' || !/^[a-z0-9-]{2,120}$/.test(b.slug)) throw new Error('El respaldo está dañado.')
-    const old = current.find(p => p.slug === b.slug), c = old ? diff(old, { ...old, ...creation({ ...EMPTY, ...b }).set, ...(stock ? {} : { stock: old.stock }) }) : creation({ ...EMPTY, ...b, ...(stock ? {} : { stock: null }) }); return c ? [c] : []
-  })
-  try { applyChanges(current, out, categories.map(c => c.slug), () => false) } catch (e) { throw new Error(e instanceof TypeError ? 'El respaldo está dañado.' : (e as Error).message) }
-  return out
-}

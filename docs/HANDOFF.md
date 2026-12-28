@@ -18,6 +18,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Datos reales: precios, disponibilidad, logística, fotos e infraestructura | aprobada con correcciones | `bba8f30` |
 | Versión candidata: centavos, dos escalones, fotos pendientes, entrega sin pie fijo, WhatsApp y puesta en marcha | aprobada para pruebas de integración | `9f61d91` |
 | Prueba (staging): candado, etapa explícita, runbook sobre Supabase local y planillas de lanzamiento | hecha en local. El dueño decidió seguir en local por ahora; la nube queda en espera | misma rama y PR 1 |
+| Cierre operativo en local: puesta a punto, copia portable y buscadores | hecha, para revisión | misma rama y PR 1 |
 
 ## Reglas que no se tocan sin el dueño
 - Precios, escala por total de unidades (1-2 minorista, desde 3 mayorista), márgenes y stock.
@@ -41,6 +42,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Orden:** siempre por precio minorista; los empates van por nombre. No cambia al sumar perfumes al carrito.
 - **Stock:** sin dato = "Disponibilidad a confirmar" (se puede pedir); 0 = "Sin stock" (no se agrega); sin precio = "Consultar precio" (no se agrega).
 - **Ficha:** escalones, mezcla y ahorro salen de `src/lib/pricing.ts`, igual que el carrito. Los datos sin verificar se nombran como pendientes, no se completan. De 73 perfumes, 14 tienen notas, género y familia; 41, contenido; 45, concentración.
+- **Buscadores (`src/lib/seo.ts`):** título y descripción propios por ficha y categoría. Cada categoría tiene su dirección (`/catalogo/arabes`); filtros y búsquedas apuntan a ella o a `/catalogo`. Una categoría nueva necesita volver a compilar para responder 200. Canónicas y `sitemap.xml` salen solo con `MURI_INDEX=1` y `SITE_URL` definitivo. En los datos estructurados no hay reseñas; precio y stock no se escriben en el archivo fijo, porque quedarían viejos: los agrega la ficha al abrirse, y solo en producción.
 
 ## Carrito y pedido: cómo funciona
 - **Dos pasos:** perfumes, y después entrega. Precio por la suma de unidades, con ahorro contra el precio minorista.
@@ -65,7 +67,12 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Eliminar o despublicar:** un perfume que figura en un pedido no se elimina. Despublicado no se ve ni se compra, y conserva su historial.
 - **Dos pantallas a la vez:** cada cambio manda el valor que se veía. Si otro lo modificó (por ejemplo, una venta), se rechaza, se muestran los datos nuevos y se conserva el resto de lo escrito.
 - **Importar:** columnas a elección, vista previa con antes y después, errores por fila, confirmación y botón para deshacer. Cada fila se aplica, ya está igual o se omite con su motivo, y la confirmación dice qué filas se omiten. Las repetidas nunca se importan, aunque sean idénticas. Avisa si un precio cambia más de 30 %. Deshacer respeta lo que se vendió o editó después y lo informa. Las columnas de costos, ganancias, proveedores o clientes quedan bloqueadas y no se muestran.
-- **Respaldo:** se descarga y recupera desde el panel. No incluye costos, pedidos ni clientes. Al recuperar se elige qué perfumes vuelven, viendo antes y después; nada viene marcado. El stock se compara solo si se pide.
+- **Puesta a punto:** primera pestaña antes de abrir. Cuenta precio, stock y foto real desde lo cargado, separa "sin dato" de "0", lleva a los faltantes, da la planilla de lo que falta y guarda el resumen de la última importación con sus motivos.
+- **Copia:** un `.zip` con datos comerciales, fotos y manifiesto con la huella de cada archivo (`src/lib/paquete.ts`). La lista de lo que lleva es cerrada: no van pedidos, clientes, testimonios, costos, claves ni el WhatsApp. Al abrirla muestra los cambios antes de aplicar y ofrece dos modos: solo completar lo vacío, o reemplazar. Nunca borra un dato que la copia no tiene; el stock ya cargado se pisa solo si se pide; se puede deshacer. Lee también los respaldos `.json` anteriores.
+- **Traslado a la tienda real:** la misma copia se abre desde el panel real. Las fotos se guardan con su huella como nombre, así repetirla no las duplica.
+- **Límites:** las fotos de la copia miden hasta 700 px si se cargaron en la demostración; conviene conservar las originales y cargarlas en la tienda real. En la prueba, 73 fotos inventadas ocuparon 1,9 MB del navegador, de unos 5 MB disponibles; con fotos reales puede variar.
+- **Publicar algo incompleto:** sin precio o con stock desconocido pide confirmación, en la lista y en la ficha. Lo nuevo que llega en una copia sin esos datos entra sin publicar.
+- **Vista privada:** su marco bloquea las descargas comunes. El panel usa la función de guardado de la plataforma (`saveFile` en `src/admin/kit.tsx`); si no está o se cancela, lo dice y no da la copia por hecha.
 - **Pedidos:** pendiente, confirmado y cancelado. Se cargan de a 50; la búsqueda y los filtros recorren todo el historial y los totales cuentan todo. No se confirma una venta con stock a confirmar o insuficiente: el panel dice cuál falta y lleva a cargarlo. Confirmar descuenta una vez; deshacer o cancelar una venta pide confirmación y devuelve una vez sobre el stock de ese momento. Si el stock pasó a "a confirmar", no se inventan unidades y queda anotado. Cada cambio de estado queda en el historial. El pedido conserva nombres y precios del momento.
 - **Demostración y real no se mezclan:** la primera guarda en el navegador; la segunda, en la base, y no incluye el código ni el catálogo de la demostración.
 
@@ -98,7 +105,7 @@ Todo junto: `npm run revisar`. De a una, con `npm run build` y `node tests/servi
 
 | Prueba | Cubre |
 |---|---|
-| `npm test` | precios, mensaje, reglas de productos, importador, respaldo, contenido y configuración |
+| `npm test` | precios, mensaje, reglas de productos, importador, copia, buscadores, contenido y configuración |
 | `node tests/portada.cjs` | portada |
 | `node tests/tarjetas.cjs` | categorías, marcas y tarjetas |
 | `node tests/mayorista.cjs` | armador, cómo comprar y estabilidad con la tipografía demorada |
@@ -106,7 +113,8 @@ Todo junto: `npm run revisar`. De a una, con `npm run build` y `node tests/servi
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y panel |
 | `node tests/catalogo.cjs` | buscador, filtros, orden, stock, fichas y siete anchos |
 | `node tests/carrito.cjs` | escalones, cantidades, vaciado, cambios de stock y precio, pedido de prueba, superposiciones en siete anchos |
-| `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos |
+| `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, pedidos, teclado y tres anchos |
+| `node tests/preparacion.cjs` | puesta a punto, tandas, copia, recuperación en un navegador nuevo, navegador lleno, archivos dañados y marco aislado como el de la vista privada (con `dist` y `dist-preview`) |
 | `bash tests/supabase.sh` | runbook completo sobre un Supabase local oficial: ingreso, permisos, depósito de fotos, candado, pedido, stock, respaldo y recuperación (necesita Docker) |
 | `node tests/rutas.cjs` | rutas, 404, encabezados, política de contenido e indexación con las reglas de Netlify |
 | `node tests/whatsapp.cjs` | destino y dirección final de la vista privada, sin mostrar el número; que no esté en la versión pública ni en el historial |

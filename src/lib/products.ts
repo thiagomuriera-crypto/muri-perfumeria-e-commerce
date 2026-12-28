@@ -34,6 +34,10 @@ export const price = (s: string): number | null => { const m = s.replace(/[\s$]/
 const centOk = (v: number) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-4
 /** Solo imágenes propias: las de la web, las subidas al depósito de MURI o, en la demostración, las guardadas en el navegador. */
 export const imageOk = (u: string) => /^img\/[\w-]+(\.[\w-]+)*\.(webp|png|jpe?g)$/.test(u) || /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/imagenes\/[\w-]+\.(webp|png|jpe?g)$/.test(u) || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u)
+/** Lo que falta para vender. `null` es "no se sabe"; un stock en 0 sí es un dato. */
+export const gaps = (p: Pick<Product, 'price_retail' | 'stock'>) => [...p.price_retail == null ? ['sin precio'] : [], ...p.stock == null ? ['stock sin cargar'] : []]
+/** Publicar algo incompleto, o dejar sin precio algo publicado, se confirma aparte. */
+export const risky = (was: Product | null, now: Product) => now.active && (!was?.active ? gaps(now).length > 0 : was.price_retail != null && now.price_retail == null)
 export const realPhoto = (p: Product) => p.images.length > 0 && !!p.photo_real
 
 const near = (a: unknown, b: unknown) => a == null || b == null || slugify(String(a)) === slugify(String(b))

@@ -4,13 +4,13 @@ import { api, errorText } from '../lib/api.ts'
 import { MAX_PICS, MIN_SIDE, fileFor, matchFile, pendingCsv, photoChanges, repeated } from '../lib/photos.ts'
 import { realPhoto, undoable, type Change } from '../lib/products.ts'
 import { plural, shrink, title } from '../lib/util.ts'
-import { Confirm, download, type Data, type Run } from './kit.tsx'
+import { Confirm, useSave, type Data, type Run } from './kit.tsx'
 interface Item { id: string; file: File; url: string; hash: string; slug: string; n: number; bad: string }
 const LIMIT = 80
 const sha = async (f: File) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('')
 
 export function Photos({ data, run, busy }: { data: Data; run: Run; busy: boolean }) {
-  const [items, setItems] = useState<Item[]>([]), [reading, setReading] = useState(''), [add, setAdd] = useState(false), [ok, setOk] = useState(false), [e, setE] = useState(''), [undo, setUndo] = useState<Change[] | null>(null), [skipped, setSkipped] = useState<string[]>([]), [revert, setRevert] = useState(false), [q, setQ] = useState('')
+  const keepFile = useSave(), [items, setItems] = useState<Item[]>([]), [reading, setReading] = useState(''), [add, setAdd] = useState(false), [ok, setOk] = useState(false), [e, setE] = useState(''), [undo, setUndo] = useState<Change[] | null>(null), [skipped, setSkipped] = useState<string[]>([]), [revert, setRevert] = useState(false), [q, setQ] = useState('')
   const all = useRef(items); all.current = items; useEffect(() => () => all.current.forEach(x => URL.revokeObjectURL(x.url)), [])
   const pending = data.products.filter(p => !realPhoto(p)).sort((a, b) => title(a).localeCompare(title(b), 'es')), slugs = useMemo(() => data.products.map(p => p.slug), [data]), by = new Map(data.products.map(p => [p.slug, p]))
   const same = repeated(items.filter(x => !x.bad)), use = items.filter(x => !x.bad && x.slug && !same.has(x.id)), names = new Map(items.map(x => [x.id, x.file.name])), targets = new Set(use.map(x => x.slug)), reset = () => { items.forEach(x => URL.revokeObjectURL(x.url)); setItems([]); setOk(false); setAdd(false); setE('') }
@@ -47,7 +47,7 @@ export function Photos({ data, run, busy }: { data: Data; run: Run; busy: boolea
       <label className="ck"><input type="checkbox" checked={ok} onChange={ev => setOk(ev.target.checked)} />Son fotos reales de estos perfumes y tengo permiso para usarlas</label>
       <div className="row"><button className="btn" disabled={work || !ok || !use.length} onClick={save}>{use.length ? `Cargar ${use.length} ${use.length === 1 ? 'foto' : 'fotos'} en ${plural(targets.size)}` : 'Cargar fotos'}</button><button className="btn ghost" disabled={work} onClick={reset}>Descartar</button></div>
       {items.length > use.length && <p className="hint">{items.length - use.length === 1 ? '1 archivo no se carga' : `${items.length - use.length} archivos no se cargan`}: mirá el motivo en la lista.</p>}</>}
-    <div className="adm-h" style={{ marginTop: 28 }}><h2 style={{ margin: 0 }}>Fotos pendientes ({pending.length})</h2>{pending.length > 0 && <button className="btn ghost small" onClick={() => download('muri-fotos-pendientes.csv', pendingCsv(pending), 'text/csv')}>Descargar lista</button>}</div>
+    <div className="adm-h" style={{ marginTop: 28 }}><h2 style={{ margin: 0 }}>Fotos pendientes ({pending.length})</h2>{pending.length > 0 && <button className="btn ghost small" onClick={() => keepFile('muri-fotos-pendientes.csv', pendingCsv(pending))}>Descargar lista</button>}</div>
     {pending.length > 0 ? <><div className="adm-bar"><input type="search" aria-label="Buscar en pendientes" placeholder="Buscar perfume o marca" value={q} onChange={ev => setQ(ev.target.value)} /></div><ul className="pend">{pending.filter(p => title(p).toLowerCase().includes(q.trim().toLowerCase())).map(p => <li key={p.slug}><Thumb p={p} /><span><b>{title(p)}</b><small>{[p.concentration ?? 'concentración a verificar', p.ml ? p.ml + ' ml' : 'contenido a verificar'].join(', ')}{p.images.length > 0 && ' · tiene fotos sin confirmar'}</small></span><code>{fileFor(p)}</code></li>)}</ul></> : <p>Todos los perfumes tienen foto real.</p>}
     {revert && undo && <Confirm title="¿Deshacer la carga de fotos?" yes="Deshacer" close={() => setRevert(false)} onYes={back}><p>Vuelven las fotos que había antes. Lo que se editó después no se pisa.</p></Confirm>}</>
 }

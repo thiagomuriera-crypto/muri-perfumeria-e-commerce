@@ -7,7 +7,7 @@ import { finder, money, plural, safeUrl } from '../lib/util.ts'
 import { Cart } from './cart.tsx'
 import { Dest, Icon, Logo, Money, Star, Thumb, WaButton, WaIcon, useDialog, useWa } from './ui.tsx'
 
-const NAV = [['/catalogo', 'Catálogo'], ['/catalogo?cat=arabes', 'Perfumes árabes'], ['/catalogo?cat=disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
+const NAV = [['/catalogo', 'Catálogo'], ['/catalogo/arabes', 'Perfumes árabes'], ['/catalogo/disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
 /** Más vendidos y Ofertas aparecen solo cuando hay alguno: el menú no lleva a pantallas vacías. */
 const useNav = () => { const { products } = useStore(); return NAV.filter(([to]) => to.endsWith('vendidos') ? products.some(p => p.bestseller) : to.endsWith('ofertas') ? products.some(p => p.offer_price != null) : true) }
 
@@ -59,7 +59,7 @@ function Header() {
 function Footer() {
   const { content: { settings: s }, categories, products } = useStore(), ig = safeUrl(s.instagram_url), ml = safeUrl(s.mercadolibre_url)
   return <footer className="footer"><div className="wrap foot-grid"><div className="foot-brand"><Logo full /><p>Perfumes originales, por unidad o por mayor.</p></div>
-    <nav aria-label="Catálogo"><h2>Catálogo</h2>{categories.map(c => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`}>{c.name}</Link>)}{products.some(p => p.is_new) && <Link to="/catalogo?ver=nuevos">Novedades</Link>}{products.some(p => p.offer_price != null) && <Link to="/catalogo?ver=ofertas">Ofertas</Link>}</nav>
+    <nav aria-label="Catálogo"><h2>Catálogo</h2>{categories.map(c => <Link key={c.slug} to={`/catalogo/${c.slug}`}>{c.name}</Link>)}{products.some(p => p.is_new) && <Link to="/catalogo?ver=nuevos">Novedades</Link>}{products.some(p => p.offer_price != null) && <Link to="/catalogo?ver=ofertas">Ofertas</Link>}</nav>
     <nav aria-label="Ayuda"><h2>Comprar</h2><Link to="/#mayorista">Precios mayoristas</Link><Link to="/#como-comprar">Cómo comprar</Link><Link to="/#envios">Envíos y retiro</Link><Link to="/#preguntas">Preguntas frecuentes</Link></nav>
     <div><h2>MURI</h2><Link to="/#nosotros">Quiénes somos</Link><WaButton className="" text={HELLO}>WhatsApp</WaButton>{ig && <a href={ig} target="_blank" rel="noopener noreferrer">Instagram</a>}{ml && <a href={ml} target="_blank" rel="noopener noreferrer">Mercado Libre</a>}<span>Remedios de Escalada, Zona Sur. Retiro con coordinación previa.</span></div></div>
     <p className="wrap legal">MURI Perfumería. Las marcas mencionadas pertenecen a sus titulares.{IS_DEMO && <> <Link to="/admin">Panel administrativo</Link></>}</p></footer>

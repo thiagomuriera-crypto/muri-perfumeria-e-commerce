@@ -2,18 +2,20 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import './admin.css'
 import { Icon, Logo } from '../components/ui.tsx'
-import { AUTH, IS_DEMO, IS_STAGING, api, errorText, resetDemo } from '../lib/api.ts'
+import { AUTH, IS_DEMO, IS_STAGING, IS_TEST, api, errorText, resetDemo } from '../lib/api.ts'
 import { useStore } from '../lib/store.tsx'
 import type { OrderStats } from '../lib/types.ts'
 import { plural, slugify } from '../lib/util.ts'
 import { ContentTab } from './contenido.tsx'
 import { Import } from './importar.tsx'
+import { CopyTab, useCopy } from './copia.tsx'
 import { Confirm, type Data, type Drafts, type Run } from './kit.tsx'
+import { Prep } from './preparacion.tsx'
 import { Photos } from './fotos.tsx'
 import { Orders } from './pedidos.tsx'
 import { Products, type Edits } from './productos.tsx'
 
-const TABS = ['Pedidos', 'Productos', 'Importar', 'Fotos', 'Categorías', 'Contenido'] as const
+const TABS = ['Puesta a punto', 'Pedidos', 'Productos', 'Importar', 'Fotos', 'Categorías', 'Contenido', 'Copia'] as const
 
 export default function Admin() {
   const [state, setState] = useState<'?' | 'in' | 'out'>('?')
@@ -30,8 +32,8 @@ function Login({ onOk }: { onOk: () => void }) {
   return <main className="login"><form onSubmit={go}><Logo /><label>Correo<input name="email" type="email" autoComplete="username" required /></label><label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>{e && <p className="error" role="alert">{e}</p>}<button className="btn" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button></form></main>
 }
 function Panel({ out }: { out: () => void }) {
-  const { reload, toast, toasts } = useStore(), [tab, setTab] = useState<typeof TABS[number]>('Pedidos'), [data, setData] = useState<Data | null>(null), [stats, setStats] = useState<OrderStats>({ all: 0, pending: 0, confirmed: 0, sold: 0 }), [tick, setTick] = useState(0), [seek, setSeek] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false)
-  const [edits, setEdits] = useState<Edits>({}), drafts = useRef<Drafts>(new Map()), lock = useRef(false), dirty = Object.keys(edits).length > 0
+  const { reload, toast, toasts } = useStore(), [tab, setTab] = useState<typeof TABS[number]>(IS_TEST ? 'Puesta a punto' : 'Pedidos'), [data, setData] = useState<Data | null>(null), [stats, setStats] = useState<OrderStats>({ all: 0, pending: 0, confirmed: 0, sold: 0 }), [tick, setTick] = useState(0), [seek, setSeek] = useState(''), [flt, setFlt] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false)
+  const [edits, setEdits] = useState<Edits>({}), drafts = useRef<Drafts>(new Map()), lock = useRef(false), dirty = Object.keys(edits).length > 0, copy = useCopy(data, dirty)
   const load = useCallback(async () => { const a = await api(); const [d, o] = await Promise.all([a.load(true), a.orderStats()]); setData(d); setStats(o); setTick(n => n + 1); await reload() }, [reload]), start = useCallback(() => { setErr(''); load().catch(e => setErr(errorText(e))) }, [load])
   useEffect(start, [start])
   useEffect(() => { const f = (e: BeforeUnloadEvent) => { if (dirty || drafts.current.size) e.preventDefault() }; addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f) }, [dirty])
@@ -43,12 +45,12 @@ function Panel({ out }: { out: () => void }) {
       if (ok) toast(ok); try { await load() } catch { setErr('Se guardó, pero no pudimos actualizar la pantalla. Revisá la conexión y tocá Actualizar.') } return true
     } finally { lock.current = false; setBusy(false) }
   }
-  const go = (t: typeof TABS[number]) => { setTab(t); setErr(''); setSeek('') }, name = (t: string) => `${t}${t === 'Pedidos' && stats.pending ? ` (${stats.pending})` : ''}${t === 'Productos' && dirty ? ' •' : ''}`
+  const go = (t: typeof TABS[number]) => { setTab(t); setErr(''); setSeek(''); setFlt('') }, name = (t: string) => `${t}${t === 'Pedidos' && stats.pending ? ` (${stats.pending})` : ''}${t === 'Productos' && dirty || t === 'Copia' && copy.stale ? ' •' : ''}`
   return <div className="adm" aria-busy={busy}><nav className="adm-side" aria-label="Panel"><Logo /><select className="adm-sel" aria-label="Sección del panel" value={tab} onChange={e => go(e.target.value as typeof tab)}>{TABS.map(t => <option key={t} value={t}>{name(t)}</option>)}</select>{TABS.map(t => <button key={t} className={t === tab ? 'on' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}>{name(t)}</button>)}<span className="sp" /><Link to="/">Ver la tienda</Link>{!IS_DEMO && <button className="exit" onClick={out}>Cerrar sesión</button>}</nav>
-    <main className="adm-main">{IS_DEMO && <div className="adm-demo"><span><b>Panel de demostración.</b> Guarda solo en este navegador y no pide contraseña. Nada de esto pasa a la tienda real.</span><button className="btn ghost small" onClick={() => setAsk(true)}>Restaurar datos iniciales</button></div>}{IS_STAGING && <div className="adm-demo"><span><b>Panel del sitio de prueba.</b> Trabaja sobre la base de prueba, no sobre la tienda. No cargues datos de clientes ni el WhatsApp real.</span></div>}
+    <main className="adm-main">{IS_DEMO && <div className="adm-demo"><span><b>Panel de demostración.</b> Guarda solo en este navegador. Nada de esto pasa a la tienda real por su cuenta.</span><button className="btn ghost small" onClick={() => setAsk(true)}>Restaurar datos iniciales</button></div>}{IS_STAGING && <div className="adm-demo"><span><b>Panel del sitio de prueba.</b> Trabaja sobre la base de prueba, no sobre la tienda. No cargues datos de clientes ni el WhatsApp real.</span></div>}
       {err && <div className="error adm-err" role="alert"><span>{err}</span>{err === AUTH && !IS_DEMO ? <button className="link" onClick={out}>Ingresar</button> : <button className="link" onClick={start}>Actualizar</button>}</div>}
-      {!data ? !err && <div className="boot"><i className="spin" /></div> : tab === 'Pedidos' ? <Orders stats={stats} tick={tick} products={data.products} run={run} busy={busy} fix={t => { go('Productos'); setSeek(t) }} /> : tab === 'Productos' ? <Products key={seek} seek={seek} data={data} run={run} busy={busy} edits={edits} setEdits={setEdits} refresh={load} /> : tab === 'Importar' ? <Import data={data} run={run} busy={busy} /> : tab === 'Fotos' ? <Photos data={data} run={run} busy={busy} /> : tab === 'Categorías' ? <Cats data={data} run={run} /> : <ContentTab c={data.content} products={data.products} run={run} drafts={drafts.current} />}</main>
-    {ask && <Confirm title="¿Restaurar los datos iniciales?" yes="Restaurar" close={() => setAsk(false)} onYes={() => { resetDemo(); setEdits({}); drafts.current.clear(); run(async () => { }, 'Datos iniciales restaurados.') }}><p>Se borran los cambios y los pedidos de prueba de este navegador.</p></Confirm>}
+      {!data ? !err && <div className="boot"><i className="spin" /></div> : tab === 'Puesta a punto' ? <Prep data={data} copy={copy} go={(t, f) => { go(t); setFlt(f ?? '') }} /> : tab === 'Copia' ? <CopyTab data={data} run={run} busy={busy} copy={copy} /> : tab === 'Pedidos' ? <Orders stats={stats} tick={tick} products={data.products} run={run} busy={busy} fix={t => { go('Productos'); setSeek(t) }} /> : tab === 'Productos' ? <Products key={seek + flt} seek={seek} filter={flt} data={data} run={run} busy={busy} edits={edits} setEdits={setEdits} refresh={load} /> : tab === 'Importar' ? <Import data={data} run={run} busy={busy} copy={copy} /> : tab === 'Fotos' ? <Photos data={data} run={run} busy={busy} /> : tab === 'Categorías' ? <Cats data={data} run={run} /> : <ContentTab c={data.content} products={data.products} run={run} drafts={drafts.current} />}</main>
+    {ask && <Confirm title="¿Restaurar los datos iniciales?" yes="Restaurar" close={() => setAsk(false)} onYes={() => { resetDemo(); setEdits({}); drafts.current.clear(); run(async () => { }, 'Datos iniciales restaurados.') }}><p>Se borran los cambios y los pedidos de prueba de este navegador.</p>{copy.stale && <p><b>Hay cambios que no están en ninguna copia y no se pueden recuperar.</b> <button type="button" className="link" disabled={copy.busy} onClick={copy.make}>Guardar una copia</button></p>}{copy.error && <p className="error">{copy.error}</p>}</Confirm>}
     <div className="toasts" role="status">{toasts.map(t => <div key={t.id} className="toast">{t.text}</div>)}</div></div>
 }
 function Cats({ data, run }: { data: Data; run: Run }) {

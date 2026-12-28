@@ -75,7 +75,7 @@ El sitio de prueba tiene un candado propio (`netlify/edge-functions/candado.js`)
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | variables de Netlify | no: la protección son los permisos de la base |
 | `VITE_MURI_ETAPA` | variables de Netlify: `prueba` (en el sitio de producción, `produccion`) | no |
 | `MURI_CLAVE_PRUEBA` | variables de Netlify, marcada como secreta. 16 caracteres o más, distinta de cualquier otra. Usuario: `muri` | **sí** |
-| `SITE_URL` | variables de Netlify, solo con dominio propio | no |
+| `SITE_URL` | variables de Netlify, solo en producción y con el dominio definitivo. Sin ella, `MURI_INDEX=1` corta la compilación | no |
 | `MURI_INDEX` | **no cargar en la prueba** | no |
 | `sb_secret_…` o `service_role` | en ningún lado: el proyecto no la usa y la compilación se corta si aparece | **sí** |
 | Conexión a la base (`MURI_DB_URL`) | solo en la computadora de quien hace el respaldo | **sí** |
@@ -112,7 +112,8 @@ Tiene que terminar en `Todo en orden desde afuera`. Revisa rutas, 404, encabezad
 ## E. Producción
 - [ ] Repetir B y C con proyecto y sitio **nuevos**: los de prueba tienen pedidos ficticios.
 - [ ] Limitar `*.supabase.co` en la política de contenido a la dirección exacta del proyecto.
-- [ ] Cargar en el panel: WhatsApp, stock real, precios faltantes, fotos autorizadas y textos.
+- [ ] Panel, Copia, "Abrir una copia": traer lo preparado en la demostración, revisando antes de aplicar. El catálogo inicial ya está, así que conviene "Completar y reemplazar".
+- [ ] Cargar aparte lo que la copia no lleva: WhatsApp y testimonios con permiso. Volver a cargar las fotos desde las originales, que tienen mejor calidad.
 - [ ] `VITE_MURI_ETAPA=produccion`: quita el candado y habilita WhatsApp. No cargar `MURI_CLAVE_PRUEBA`.
 - [ ] Dominio a nombre de Thiago, HTTPS y `SITE_URL`.
 - [ ] El día del lanzamiento: `MURI_INDEX=1`, volver a compilar y controlar:
@@ -138,7 +139,7 @@ bash scripts/respaldo.sh restaurar ~/respaldos-muri/ARCHIVO.sql
 ```
 Se niega a pisar una base con productos o pedidos, y si algo falla no deja nada a medias. Después, `primer_admin.sql`. No incluye las fotos del depósito ni los usuarios: las fotos se bajan aparte desde Storage. Si cambia la dirección del proyecto, hay que volver a cargar las fotos, porque la dirección guardada es la anterior.
 
-El panel además descarga un respaldo del catálogo, sin pedidos ni clientes, para corregir una importación.
+La copia del panel (pestaña Copia) lleva catálogo, fotos y textos, sin pedidos ni clientes. Sirve para corregir una importación o mudarse; no reemplaza el respaldo de la base.
 
 ## G. GitHub
 - [ ] Proteger `main`: sin envíos directos y con revisión.

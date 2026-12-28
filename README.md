@@ -10,7 +10,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | | |
 |---|---|
 | `npm install` / `npm run dev` | desarrollo |
-| `npm test` | escalas, mensaje, reglas de productos, importador, respaldo y configuración |
+| `npm test` | escalas, mensaje, reglas de productos, importador, copia, buscadores y configuración |
 | `npm run test:db` | migración, permisos, stock y concurrencia en un Postgres local descartable |
 | `node tests/portada.cjs` | encabezado, banners y beneficios de 320 a 1920 px (Playwright, con la web servida en `localhost:4173`) |
 | `node tests/tarjetas.cjs` | categorías, marcas, tarjetas y carrusel de 320 a 1920 px (igual que la anterior) |
@@ -19,7 +19,7 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y su carga desde el panel (igual que las anteriores) |
 | `node tests/catalogo.cjs` | buscador, filtros, orden, estados de stock y fichas en siete anchos (igual que las anteriores) |
 | `node tests/carrito.cjs` | carrito y pedido de prueba: escalones, cantidades, vaciado, cambios de stock y precio, y que nada tape precios ni botones (igual que las anteriores) |
-| `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos (igual que las anteriores) |
+| `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, pedidos, teclado y tres anchos (igual que las anteriores) |
 | `node tests/produccion.cjs` | compila aparte el modo real con una base simulada: nada pendiente, vacío ni sin destinatario a la vista (no necesita servidor ni cuentas) |
 | `npm run revisar` | **todo junto**: compila y corre todas las pruebas; dice qué no pudo probar |
 | `npm run verificar:sitio -- URL` | control de un sitio ya publicado, desde afuera y sin tocar datos |

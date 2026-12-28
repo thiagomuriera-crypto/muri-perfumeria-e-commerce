@@ -2,7 +2,7 @@
 # Runbook de prueba completo contra un Supabase LOCAL de verdad (Postgres 17, Auth, PostgREST y Storage oficiales), sin cuentas ni costo.
 # Uso: bash tests/supabase.sh    Hace falta Docker. SUPABASE=/ruta/al/cli si no está instalado (npm i supabase, en otra carpeta).
 # No toca ningún proyecto en la nube: solo usa 127.0.0.1. Al empezar vuelve a crear la base local "muri-local".
-set -euo pipefail
+set -euo pipefail; export DO_NOT_TRACK=1
 cd "$(dirname "$0")/.."; SB=${SUPABASE:-supabase}; command -v "$SB" >/dev/null || { echo "Falta el CLI de Supabase: SUPABASE=/ruta/al/cli"; exit 2; }; docker info >/dev/null 2>&1 || { echo "Falta Docker en marcha"; exit 2; }
 X="studio,imgproxy,logflare,vector,edge-runtime,realtime,mailpit,postgres-meta,supavisor"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 "$SB" start -x $X >"$T/log" 2>&1 || { tail -5 "$T/log"; exit 1; }; "$SB" db reset --local >"$T/log" 2>&1 || { tail -5 "$T/log"; exit 1; }

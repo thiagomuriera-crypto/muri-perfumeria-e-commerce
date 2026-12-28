@@ -4,7 +4,7 @@ import { configError } from '../src/lib/config.ts'
 import { cleanInfo } from '../src/lib/checkout.ts'
 import { contentError } from '../src/lib/content.ts'
 import { CONTENT } from '../src/data/contenido.ts'
-import { fromBackup, parseCsv, parseRows, plan, priceSheet, readHeader, stockSheet, toBackup, toCsv } from '../src/lib/importer.ts'
+import { parseCsv, parseRows, plan, priceSheet, readHeader, stockSheet, toCsv } from '../src/lib/importer.ts'
 import { undoable, EMPTY, applyChanges, creation, diff, duplicateOf, imageOk, inverse, newSlug, productError, price, rebase, whole } from '../src/lib/products.ts'
 import type { Category, Product } from '../src/lib/types.ts'
 const all = catalog as Product[], cats: Category[] = [{ slug: 'arabes', name: 'Perfumes árabes', position: 1 }, { slug: 'disenador', name: 'Perfumes de diseñador', position: 2 }], cs = cats.map(c => c.slug), none = () => false
@@ -53,11 +53,6 @@ test('una oferta importada necesita confirmación', () => { const rows = parseRo
 test('la planilla exportada vuelve a entrar sin cambios y no ejecuta fórmulas', () => {
   const r = plan(parseRows(parseCsv(toCsv(all))), all, cats); assert.deepEqual([r.update.length, r.create.length, r.issues, r.unchanged], [0, 0, [], all.length])
   const evil = mk({ brand: '=HYPERLINK("x")', name: 'a;b' }), csv = toCsv([evil]); assert.doesNotMatch(csv, /(^|;|")=HYP/m); assert.equal(parseRows(parseCsv(csv))[0].brand, '=HYPERLINK("x")')
-})
-test('el respaldo recupera precios, respeta el stock y rechaza archivos ajenos', () => {
-  const text = toBackup(all, '2026-01-01'), now = all.map(p => p.slug === K.slug ? { ...p, price_retail: 99000, stock: 3 } : p); assert.doesNotMatch(text, /costo|customer|cliente/i)
-  assert.deepEqual(fromBackup(text, now, cats, false).map(c => c.set), [{ price_retail: 63000 }]); assert.deepEqual(fromBackup(text, now, cats, true).map(c => c.set), [{ price_retail: 63000, stock: null }]); assert.equal(fromBackup(text, now.filter(p => p.slug !== K.slug), cats, false)[0].isNew, true)
-  for (const t of ['x', '{}', '[]', 'null', '{"app":"muri","tipo":"productos","version":1,"productos":[null]}', '{"app":"muri","tipo":"productos","version":1,"productos":[{"slug":"../x"}]}', '{"app":"muri","tipo":"productos","version":1,"productos":[{"slug":"lattafa-khamrah","brand":5}]}', text.replace('63000', '-1')]) assert.throws(() => fromBackup(t, now, cats, false), Error, t.slice(0, 60))
 })
 test('la versión real no se compila a medias ni con una clave secreta', () => {
   const u = 'https://abc.supabase.co', jwt = (role: string) => `x.${btoa(JSON.stringify({ role }))}.y`, e = (url: string, key: string, real = true, x = {}) => configError({ VITE_MURI_ETAPA: 'prueba', VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key, ...x }, real)

@@ -5,6 +5,7 @@ import { IS_PREVIEW } from '../lib/api.ts'
 import { zone } from '../lib/content.ts'
 import { tierName, tiers, totals, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
+import { HOME } from '../lib/seo.ts'
 import type { Content, Product } from '../lib/types.ts'
 import { asset, buyable, money, newest, plural, safeUrl, title } from '../lib/util.ts'
 import { PRICE } from './catalog.tsx'
@@ -127,7 +128,7 @@ function Delivery() {
 
 export function Home() {
   const { products, categories, content: { home, faqs } } = useStore()
-  useMeta('MURI Perfumería', 'Perfumes árabes y de diseñador originales. Precio mayorista desde 3 unidades combinando los que quieras. Envíos nacionales a cotizar.')
+  useMeta(HOME)
   const best = products.filter(p => p.bestseller), fresh = newest(products, home.new_order), sim = [...best, ...products].filter((p, i, a) => a.indexOf(p) === i && buyable(p) && (p.price_retail ?? 0) > 0).slice(0, 6)
   // Descubrimiento: los destacados que elige el dueño (sin decir que son los más vendidos) o, si no eligió, un perfume por marca.
   const picked = products.filter(p => p.featured && buyable(p)), curated = picked.length >= 3
@@ -137,7 +138,7 @@ export function Home() {
   const brands = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), cats = categories.map((c, i) => ({ c, i, n: products.filter(p => p.category === c.slug).length })).sort((a, b) => b.n - a.n)
   return <><Hero />
     <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{i === 'years' ? <Link to="/#nosotros">{t}</Link> : t}</b><span>{d}</span></li>)}</ul>
-    <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => <Link key={c.slug} to={`/catalogo?cat=${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><small className="cat-illus">Imagen ilustrativa</small><span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link>)}</section>
+    <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => <Link key={c.slug} to={`/catalogo/${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><small className="cat-illus">Imagen ilustrativa</small><span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link>)}</section>
     <section className="brands" aria-labelledby="t-marcas"><div className="wrap"><h2 id="t-marcas">Comprá por marca</h2><ul>{brands.map(([b, n]) => <li key={b}><Link to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}<small> {n}<span className="sr"> {n === 1 ? 'perfume' : 'perfumes'}</span></small></Link></li>)}</ul></div></section>
     {best.length > 0 && <section className="wrap sec" id="mas-elegidos"><div className="head"><h2>Los más elegidos</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div>
       <Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}<Link className="rail-end" to="/catalogo"><Star /><b>Ver todo el catálogo</b>{plural(products.length)}</Link></Rail></section>}

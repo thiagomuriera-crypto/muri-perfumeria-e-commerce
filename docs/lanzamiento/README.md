@@ -2,8 +2,14 @@
 
 Lo que solo puede completar el dueño. Nada de esto está confirmado: no se completó con suposiciones.
 
+## Cómo cargar sin perder nada
+1. Panel, **Puesta a punto**: muestra qué falta y da la planilla de lo que falta.
+2. Completar una tanda, subirla en Importar, revisar y aplicar. Lo que se omite queda anotado con su motivo.
+3. Al terminar cada tanda, **Guardar una copia** y dejarla en la computadora, con las fotos originales aparte. Para comprobarla, abrirla desde la pestaña Copia: dice si está entera.
+4. La vista de prueba guarda solo en un navegador. La copia es lo que pasa a otro equipo o a la tienda real.
+
 ## Planillas
-Las mismas planillas se descargan, siempre al día, desde el panel: Importar, "Planillas para completar", y Fotos, "Descargar lista". Se abren con Excel y no tienen costos. **No subir acá las planillas completas: este repositorio es público.**
+Las mismas planillas se descargan, siempre al día, desde el panel. Se abren con Excel y no tienen costos. **No subir acá las planillas completas ni las copias: este repositorio es público.**
 
 | Archivo | Para qué | Cómo se carga |
 |---|---|---|

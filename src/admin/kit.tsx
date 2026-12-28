@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon, useDialog } from '../components/ui.tsx'
-import { api, errorText } from '../lib/api.ts'
+import { IS_PREVIEW, api, errorText } from '../lib/api.ts'
+import { useStore } from '../lib/store.tsx'
 import type { Category, Content, Product } from '../lib/types.ts'
 import { asset } from '../lib/util.ts'
 export type Run = (f: () => Promise<unknown>, ok?: string) => Promise<boolean>
@@ -16,7 +17,18 @@ export function useModal(close: () => void) {
 export function Confirm({ title, children, yes, onYes, close }: { title: string; children: ReactNode; yes: string; onYes: () => void; close: () => void }) {
   return <dialog className="confirm" {...useModal(close)} role="alertdialog" aria-labelledby="ask-t" aria-describedby="ask-d"><h2 id="ask-t">{title}</h2><div id="ask-d">{children}</div><div className="row"><button type="button" className="btn ghost" autoFocus onClick={close}>Volver</button><button type="button" className="btn" onClick={() => { close(); onYes() }}>{yes}</button></div></dialog>
 }
-export function download(name: string, text: string, type: string) { const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000) }
+// La vista previa privada corre en un marco que bloquea las descargas comunes: ahí se pide permiso con su propia función.
+type Saver = { save(r: { filename: string; data: Blob }): Promise<unknown> }
+const saver: Promise<Saver | null | undefined> = IS_PREVIEW ? (async () => (globalThis as { claude?: { use?: (n: string) => Promise<Saver | null> } }).claude?.use?.('downloads'))().catch(() => null) : Promise.resolve(undefined)
+const REASON: Record<string, string> = { declined: 'No se guardó: el guardado se canceló.', rate_limited: 'Ya hay un guardado en curso. Esperá un momento y probá de nuevo.', too_large: 'El archivo es demasiado grande para esta vista. Abrila en la computadora.' }
+/** Termina bien solo si el archivo se entregó. Si no se pudo, lo dice: nunca da por guardado algo que no salió. */
+export async function saveFile(name: string, data: Blob) {
+  const s = await Promise.race([saver, new Promise<null>(r => setTimeout(() => r(null), 8000))])
+  if (s) { try { await s.save({ filename: name, data }) } catch (e) { throw new Error(REASON[(e as { code?: string })?.code ?? ''] ?? 'Esta vista no pudo guardar el archivo. Abrila en claude.ai desde el navegador de la computadora.') } return }
+  if (s === null) throw new Error('Esta vista no permite guardar archivos. Abrila en claude.ai desde el navegador de la computadora.')
+  const u = URL.createObjectURL(data), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000)
+}
+export function useSave() { const { toast } = useStore(); return (name: string, text: string) => saveFile(name, new Blob([text], { type: 'text/csv' })).catch(e => toast(errorText(e), true)) }
 export function Pics({ list, onChange, max = 8, label, min }: { list: string[]; onChange: (l: string[]) => void; max?: number; label?: string; /** Tamaño mínimo que se exige (fotos de producto). */ min?: number }) {
   const [e, setE] = useState(''), [busy, setBusy] = useState(false)
   const load = async (fs: File[], put: (up: string[]) => string[]) => { if (!fs.length) return; setBusy(true); setE(''); const up: string[] = []; try { const a = await api(); try { for (const f of fs) up.push(await a.upload(f, min)) } catch (x) { await a.discard(up).catch(() => { }); throw x } onChange(put(up)) } catch (x) { setE(errorText(x)) } finally { setBusy(false) } }

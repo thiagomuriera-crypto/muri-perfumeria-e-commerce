@@ -17,7 +17,7 @@ async function cards(b, w) {
 }
 async function flow(b) {
   const p = await open(b, 1440); await p.click('.brands >> text=Armaf'); await p.waitForURL(/marca=Armaf/); assert.match(await p.innerText('.cat-head p'), /^15 perfumes/)
-  await p.goto(U); await p.click('.cat.lead'); await p.waitForURL(/cat=arabes/); assert.match(await p.innerText('.cat-head p'), /^70 perfumes/)
+  await p.goto(U); await p.click('.cat.lead'); await p.waitForURL(/catalogo\/arabes$/); assert.match(await p.innerText('.cat-head p'), /^70 perfumes/)
   await p.goto(U); const r = p.locator('#del-catalogo'); assert.ok(await r.locator('[aria-label=Anteriores]').isDisabled()); for (let i = 0; i < 6 && await r.locator('[aria-label=Siguientes]').isEnabled(); i++) { await r.locator('[aria-label=Siguientes]').click(); await p.waitForTimeout(150) } assert.ok(await r.locator('[aria-label=Siguientes]').isDisabled()); await r.locator('.rail-end').click(); await p.waitForURL(/\/catalogo$/); ok('marca, categoría, flechas del carrusel y acceso al catálogo')
 }
 async function swipe(b) {

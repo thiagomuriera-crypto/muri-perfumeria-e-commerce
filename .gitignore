@@ -6,3 +6,6 @@ dist-preview
 !.env.example
 *.xlsx
 *.zip
+
+# Copias del panel: llevan stock y precios sin publicar
+muri-copia-*.zip
