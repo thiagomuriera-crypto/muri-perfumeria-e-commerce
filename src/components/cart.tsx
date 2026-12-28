@@ -1,4 +1,3 @@
-import { realPhoto } from '../lib/products.ts'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { IS_DEMO, api, errorText } from '../lib/api.ts'
@@ -6,8 +5,8 @@ import { DELIVERY, PROVINCES, cleanInfo, infoErrors, orderMessage, type InfoErro
 import { tierName, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import type { OrderInfo, OrderResult } from '../lib/types.ts'
-import { asset, money, plural, title, waLink, phoneText } from '../lib/util.ts'
-import { Icon, Money, Qty, Star, TierArc, WaIcon, photo, useDialog, useWa } from './ui.tsx'
+import { money, plural, title, waLink } from '../lib/util.ts'
+import { Dest, Icon, Money, Price, Qty, Star, Thumb, TierArc, WaIcon, useDialog, useWa } from './ui.tsx'
 
 /** Pedido en dos pasos: revisar perfumes y elegir la entrega. En la demostración nunca se envía nada. */
 export function Cart() {
@@ -20,7 +19,10 @@ export function Cart() {
   useEffect(() => { setError(''); if (n) setDone(null); else setStep(1) }, [n, sum.units])
   useEffect(() => { if (cartOpen) refresh() }, [cartOpen])
   // El foco no se pierde al cambiar de paso, quitar un perfume o vaciar.
-  useEffect(() => { if (cartOpen) head.current?.focus() }, [step, done])
+  const box = useRef<HTMLDivElement>(null), pay = step === 2 && !done && n > 0
+  useEffect(() => { if (!cartOpen) return; if (box.current) box.current.scrollTop = 0; head.current?.focus({ preventScroll: true }) }, [step, done])
+  // En iPhone el teclado tapa la pantalla sin achicarla: ese alto se suma al final para poder llegar al último campo y al botón.
+  useEffect(() => { const v = window.visualViewport; if (!cartOpen || !v) return; const f = () => box.current?.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - v.height * v.scale)) + 'px'); f(); v.addEventListener('resize', f); return () => v.removeEventListener('resize', f) }, [cartOpen])
   useEffect(() => { if (cartOpen && n < was.current && (!document.activeElement || document.activeElement === document.body)) head.current?.focus(); was.current = n }, [n])
   const put = (k: keyof OrderInfo, v: string) => { setInfo(i => ({ ...i, [k]: v })); setBad(b => ({ ...b, [k]: undefined })); setError('') }
   async function send(e: FormEvent) {
@@ -37,18 +39,18 @@ export function Cart() {
   }
   const empty = () => { setAsk(false); clear(); setTimeout(() => head.current?.focus()) }
   const off = !wa.on ? 'WhatsApp no disponible por ahora' : ''
-  return <><dialog className="drawer right" {...d} aria-labelledby="cart-title"><div className="drawer-in cart">
-    <div className="drawer-head">{step === 2 && !done && n > 0 && <button className="ico back" onClick={() => setStep(1)} aria-label="Volver a los perfumes"><Icon n="left" /></button>}<h2 id="cart-title" tabIndex={-1} ref={head}>{done ? IS_DEMO ? 'Pedido de prueba' : 'Falta enviarlo' : step === 2 && n ? 'Entrega' : 'Tu pedido'}{!done && n > 0 && <small>{plural(sum.units)}</small>}</h2><button className="ico" onClick={close} aria-label="Cerrar carrito"><Icon n="close" /></button></div>
+  return <><dialog className="drawer right" {...d} aria-labelledby="cart-title"><div className={pay ? 'drawer-in cart pay' : 'drawer-in cart'} ref={box}>
+    <div className="drawer-head">{pay && <button className="ico back" onClick={() => setStep(1)} aria-label="Volver a los perfumes"><Icon n="left" /></button>}<h2 id="cart-title" tabIndex={-1} ref={head}>{done ? IS_DEMO ? 'Pedido de prueba' : 'Falta enviarlo' : step === 2 && n ? 'Entrega' : 'Tu pedido'}{!done && n > 0 && <small>{plural(sum.units)}</small>}</h2><button className="ico" onClick={close} aria-label="Cerrar carrito"><Icon n="close" /></button></div>
     {!done && notices.length > 0 && <div className="cart-news" role="status"><div><b>Actualizamos tu pedido</b><ul>{notices.map(t => <li key={t}>{t}</li>)}</ul></div><button className="ico" onClick={dismiss} aria-label="Cerrar aviso"><Icon n="close" /></button></div>}
     {done ? <div className="done"><Star />{IS_DEMO
-        ? <><h3>Así quedaría el mensaje</h3><p><b>Es una versión de prueba: no se envió nada a MURI ni a WhatsApp.</b> El pedido solo se guardó en el panel de prueba de este navegador.</p><p>Destino: <b>{wa.ok ? phoneText(content.settings.whatsapp) : 'sin número cargado'}</b></p></>
+        ? <><h3>Así quedaría el mensaje</h3><p><b>Es una versión de prueba: no se envió nada a MURI ni a WhatsApp.</b> El pedido solo se guardó en el panel de prueba de este navegador.</p><Dest text={done.msg} /></>
         : <><h3>Pedido N.º {done.o.number} listo para enviar</h3><p>Mandanos este mensaje por WhatsApp. Todavía no es una compra: se confirma cuando verificamos la disponibilidad y coordinamos el pago y la entrega.</p></>}
       <pre tabIndex={0} aria-label="Mensaje del pedido">{done.msg}</pre>{!IS_DEMO && <a className="btn wide" {...wa.to(done.msg)}><WaIcon />Abrir WhatsApp</a>}
       <button className="btn ghost wide" onClick={() => navigator.clipboard.writeText(done.msg).then(() => toast('Mensaje copiado.'), () => toast('No se pudo copiar. Seleccioná el texto a mano.'))}>Copiar mensaje</button>
       <button className="link" onClick={() => { setDone(null); close() }}>Volver a la tienda</button></div>
     : !n ? <div className="empty"><TierArc units={0} /><p>Tu carrito está vacío.</p><Link className="btn" to="/catalogo" onClick={close}>Explorar catálogo</Link></div>
     : <><div className="cart-scroll" key={step}>{step === 1 ? <><TierArc units={sum.units} />
-      <ul className="lines">{lines.map(({ product: p, qty }) => { const u = unitPrice(p, sum.tier)!, r = p.price_retail!; return <li key={p.slug}><Link to={`/producto/${p.slug}`} onClick={close} tabIndex={-1} aria-hidden="true"><img className={realPhoto(p) ? 'real' : undefined} src={asset(photo(p))} alt="" width={72} height={86} /></Link><div><p className="brand">{p.brand}</p><Link to={`/producto/${p.slug}`} onClick={close}><b>{p.name}</b></Link><p className="unit"><Money v={u} /> c/u{u < r && <s>{money(r)}</s>}</p><div className="line-foot"><Qty value={qty} onChange={v => setQty(p.slug, v)} max={p.stock} label={title(p)} /><button className="ico" aria-label={`Eliminar ${title(p)}`} onClick={() => setQty(p.slug, 0)}><Icon n="trash" /></button></div>{p.stock == null ? <small className="line-note">Disponibilidad a confirmar</small> : qty >= p.stock && <small className="line-note">Es todo el stock disponible</small>}</div>
+      <ul className="lines">{lines.map(({ product: p, qty }) => { const u = unitPrice(p, sum.tier)!, r = p.price_retail!; return <li key={p.slug}><Link to={`/producto/${p.slug}`} onClick={close} tabIndex={-1} aria-hidden="true"><Thumb p={p} /></Link><div><p className="brand">{p.brand}</p><Link to={`/producto/${p.slug}`} onClick={close}><b>{p.name}</b></Link><p className="unit"><Money v={u} /> c/u{u < r && <s><Price v={r} /></s>}</p><div className="line-foot"><Qty value={qty} onChange={v => setQty(p.slug, v)} max={p.stock} label={title(p)} /><button className="ico" aria-label={`Eliminar ${title(p)}`} onClick={() => setQty(p.slug, 0)}><Icon n="trash" /></button></div>{p.stock == null ? <small className="line-note">Disponibilidad a confirmar</small> : qty >= p.stock && <small className="line-note">Es todo el stock disponible</small>}</div>
         <div className="sub"><Money v={u * qty} />{u < r && <small>Ahorrás {money((r - u) * qty)}</small>}</div></li> })}</ul>
       <button className="link clear" onClick={() => setAsk(true)}>Vaciar pedido</button></>
       : <form id="checkout" className="order-form" noValidate onSubmit={send}>
@@ -61,11 +63,11 @@ export function Cart() {
         {way?.k === 'envio' && <div className="field"><label htmlFor="c-ship">Preferencia (opcional)</label><select id="c-ship" value={info.ship_to} onChange={e => put('ship_to', e.target.value)}><option value="">Me da igual</option><option value="domicilio">A domicilio</option><option value="sucursal">A sucursal</option></select></div>}
         {way?.place && <p className="hint">Con esto cotizamos. La dirección y los demás datos te los pedimos después, solo si hacen falta.</p>}
         <div className="pay-info"><h3>Pago</h3><p>Acá no se cobra nada ni se piden datos de pago. Primero confirmamos la disponibilidad y después coordinamos por WhatsApp el medio de pago{way?.next ?? ' y la entrega'}.</p></div></form>}</div>
-      <div className="cart-foot"><dl>{sum.savings > 0 && <><div><dt>Subtotal a precio minorista</dt><dd><s>{money(sum.retail)}</s></dd></div><div className="save"><dt>Estás ahorrando</dt><dd><Money v={sum.savings} /></dd></div></>}<div className="total"><dt>Total <small>{tierName(sum.tier).toLowerCase()}</small></dt><dd><Money v={sum.total} /></dd></div></dl>
+      <div className="cart-foot"><dl>{sum.savings > 0 && <><div><dt>Subtotal a precio minorista</dt><dd><s><Price v={sum.retail} /></s></dd></div><div className="save"><dt>Estás ahorrando</dt><dd><Money v={sum.savings} /></dd></div></>}<div className="total"><dt>Total <small>{tierName(sum.tier).toLowerCase()}</small></dt><dd><Money v={sum.total} /></dd></div></dl>
         {error && <p className="error" role="alert">{error}</p>}
         {step === 1 ? <button key="seguir" type="button" className="btn wide" onClick={() => setStep(2)} disabled={!wa.on}>{off || 'Elegir entrega'}</button>
           : <button key="fin" className="btn wide" form="checkout" disabled={busy || !wa.on}>{!IS_DEMO && <WaIcon />}{off || (busy ? 'Verificando…' : IS_DEMO ? 'Ver el mensaje de prueba' : 'Finalizar pedido por WhatsApp')}</button>}
-        <p className="hint">Envío no incluido: el costo y la modalidad se confirman aparte. Sujeto a disponibilidad.{IS_DEMO && step === 2 && <b> Versión de prueba: no se envía ningún pedido.</b>}</p></div></>}
+        <p className="hint">Envío no incluido. Sujeto a disponibilidad.{IS_DEMO && step === 2 && <b> Versión de prueba: no se envía ningún pedido.</b>}</p></div></>}
   </div></dialog>
   <dialog className="confirm" {...sure} role="alertdialog" aria-labelledby="sure-title" aria-describedby="sure-text"><h2 id="sure-title">¿Vaciar el pedido?</h2><p id="sure-text">Vas a quitar {plural(sum.units)} del carrito. No se puede deshacer.</p><div className="row"><button className="btn ghost" autoFocus onClick={() => setAsk(false)}>Conservar</button><button className="btn" onClick={empty}>Vaciar</button></div></dialog></>
 }

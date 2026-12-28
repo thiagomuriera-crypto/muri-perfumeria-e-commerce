@@ -8,7 +8,7 @@ test('el contenido inicial es válido y no trae datos sin confirmar', () => {
   for (const k of ['settings', 'home', 'testimonials', 'stats', 'faqs', 'banners'] as const) assert.equal(contentError(k, CONTENT[k]), '')
   const s = CONTENT.settings; assert.deepEqual([s.whatsapp, s.instagram_url, s.mercadolibre_url, s.ml_sales, s.ml_reputation, CONTENT.testimonials.length], ['', '', '', '', '', 0])
 })
-test('WhatsApp necesita un número completo', () => { assert.equal(waOk(''), false); assert.equal(waOk('1155'), false); assert.equal(waOk('+54 9 11 0000-0000'), true); assert.match(contentError('settings', { ...CONTENT.settings, whatsapp: '1155' }), /WhatsApp/) })
+test('WhatsApp necesita un número completo', () => { assert.equal(waOk(''), false); assert.equal(waOk('1155'), false); assert.equal(waOk('+54 9 11 0000-0000'), true); for (const n of ['541100000000', '91100000000', '1100000000', '54911000000', '549110000000000', '5490110000000', '15551234567']) assert.equal(waOk(n), false, n); assert.match(contentError('settings', { ...CONTENT.settings, whatsapp: '1155' }), /WhatsApp/) })
 test('nunca se publica una dirección exacta', () => {
   assert.equal(zone('Calle Falsa 123, Lanús'), ZONE); assert.equal(zone(''), ZONE); assert.equal(zone('Lanús Oeste'), 'Lanús Oeste')
   assert.match(contentError('settings', { ...CONTENT.settings, map_query: 'Calle Falsa 123' }), /Zona del mapa/); assert.match(contentError('settings', { ...CONTENT.settings, pickup_text: 'Retirás en Av. Falsa 123.' }), /dirección exacta/)

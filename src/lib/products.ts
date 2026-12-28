@@ -1,12 +1,13 @@
 // Reglas de los productos. La función save_products y las restricciones de la base aplican las mismas.
+import { cents } from './pricing.ts'
 import type { Product } from './types.ts'
 import { slugify, title } from './util.ts'
-export const FIELDS = ['brand', 'name', 'category', 'gender', 'family', 'concentration', 'ml', 'description', 'notes_top', 'notes_heart', 'notes_base', 'intensity', 'longevity', 'occasions', 'price_retail', 'price_wholesale', 'price_advanced', 'offer_price', 'offer_ok', 'stock', 'active', 'featured', 'is_new', 'bestseller', 'images', 'photo_real'] as const
+export const FIELDS = ['brand', 'name', 'category', 'gender', 'family', 'concentration', 'ml', 'description', 'notes_top', 'notes_heart', 'notes_base', 'intensity', 'longevity', 'occasions', 'price_retail', 'price_wholesale', 'price_advanced', 'offer_price', 'offer_ok', 'stock', 'active', 'featured', 'is_new', 'bestseller', 'images', 'photo_real', 'photo_alt'] as const
 type Field = typeof FIELDS[number]
 /** Un cambio lleva solo los campos tocados y el valor que se veía: si otro lo modificó (por ejemplo, una venta), se rechaza. */
 export interface Change { slug: string; import_key?: string; isNew?: boolean; remove?: boolean; was: Partial<Product>; set: Partial<Product> }
-export const EMPTY: Product = { slug: '', import_key: '', brand: '', name: '', category: 'arabes', gender: null, family: null, concentration: null, ml: null, description: null, notes_top: [], notes_heart: [], notes_base: [], intensity: null, longevity: null, occasions: [], price_retail: null, price_wholesale: null, price_advanced: null, offer_price: null, offer_ok: false, stock: null, active: false, featured: false, is_new: false, bestseller: false, images: [], photo_real: false }
-const MAX = { price: 99_999_999, stock: 99_999 }, val = (p: Partial<Product>, k: Field) => p[k] ?? (k === 'offer_ok' || k === 'photo_real' ? false : null), same = (a: unknown, b: unknown) => Number.isNaN(a) || Number.isNaN(b) ? Object.is(a, b) : JSON.stringify(a) === JSON.stringify(b)
+export const EMPTY: Product = { slug: '', import_key: '', brand: '', name: '', category: 'arabes', gender: null, family: null, concentration: null, ml: null, description: null, notes_top: [], notes_heart: [], notes_base: [], intensity: null, longevity: null, occasions: [], price_retail: null, price_wholesale: null, price_advanced: null, offer_price: null, offer_ok: false, stock: null, active: false, featured: false, is_new: false, bestseller: false, images: [], photo_real: false, photo_alt: null }
+const MAX = { price: 99_999_999.99, stock: 99_999 }, val = (p: Partial<Product>, k: Field) => p[k] ?? (k === 'offer_ok' || k === 'photo_real' ? false : null), same = (a: unknown, b: unknown) => Number.isNaN(a) || Number.isNaN(b) ? Object.is(a, b) : JSON.stringify(a) === JSON.stringify(b)
 const pick = (p: Partial<Product>, ks: readonly Field[]) => Object.fromEntries(ks.map(k => [k, val(p, k)])) as Partial<Product>
 export function diff(a: Product, b: Product): Change | null { const ks = FIELDS.filter(k => !same(val(a, k), val(b, k))); return ks.length ? { slug: a.slug, was: pick(a, ks), set: pick(b, ks) } : null }
 export const creation = (p: Product): Change => ({ slug: p.slug, import_key: p.import_key, isNew: true, was: {}, set: pick(p, FIELDS) })
@@ -28,6 +29,9 @@ export function undoable(done: Change[], now: Product[]) {
 
 /** Entero escrito a mano: vacío = null; "63.000" vale; "-5", "10,5" o letras = NaN, nunca se corrigen en silencio. */
 export const whole = (s: string): number | null => { const t = s.replace(/[\s$]/g, ''); return !t ? null : /^(\d+|\d{1,3}(\.\d{3})+)$/.test(t) ? Number(t.replace(/\./g, '')) : NaN }
+/** Precio escrito a mano, con coma para los centavos: "49.087,50". Un punto decimal es ambiguo y se rechaza. */
+export const price = (s: string): number | null => { const m = s.replace(/[\s$]/g, '').match(/^([\d.]+)(?:,(\d{1,2}))?$/), n = m && whole(m[1]); return !s.replace(/[\s$]/g, '') ? null : n == null || Number.isNaN(n) ? NaN : cents(Number(`${n}.${m![2] ?? 0}`)) / 100 }
+const centOk = (v: number) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-4
 /** Solo imágenes propias: las de la web, las subidas al depósito de MURI o, en la demostración, las guardadas en el navegador. */
 export const imageOk = (u: string) => /^img\/[\w-]+(\.[\w-]+)*\.(webp|png|jpe?g)$/.test(u) || /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/imagenes\/[\w-]+\.(webp|png|jpe?g)$/.test(u) || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u)
 export const realPhoto = (p: Product) => p.images.length > 0 && !!p.photo_real
@@ -41,11 +45,11 @@ export function newSlug(p: Product, list: Product[]) { const base = slugify(titl
 export function productError(p: Product, categories?: string[]): string | null {
   const len = (v: string | null, n: number) => (v ?? '').length > n
   if (!p.brand.trim() || !p.name.trim()) return 'faltan la marca o el nombre'
-  if (len(p.brand, 80) || len(p.name, 160) || len(p.concentration, 40) || len(p.family, 80) || len(p.intensity, 60) || len(p.longevity, 80) || len(p.description, 4000)) return 'hay un texto demasiado largo'
+  if (len(p.brand, 80) || len(p.name, 160) || len(p.concentration, 40) || len(p.family, 80) || len(p.intensity, 60) || len(p.longevity, 80) || len(p.description, 4000) || len(p.photo_alt ?? null, 160)) return 'hay un texto demasiado largo'
   if (categories && !categories.includes(p.category)) return 'la categoría no existe'
   if (p.gender != null && !['femenino', 'masculino', 'unisex'].includes(p.gender)) return 'el género tiene que ser femenino, masculino o unisex'
   if (p.ml != null && !(Number.isInteger(p.ml) && p.ml >= 1 && p.ml <= 1000)) return 'el contenido va de 1 a 1000 ml'
-  for (const [k, l] of [['price_retail', 'precio minorista'], ['price_wholesale', 'precio mayorista'], ['price_advanced', 'precio desde 6'], ['offer_price', 'precio de oferta']] as const) { const v = p[k]; if (v != null && !(Number.isInteger(v) && v >= 1 && v <= MAX.price)) return `el ${l} tiene que ser un número entero mayor que cero, o quedar vacío` }
+  for (const [k, l] of [['price_retail', 'precio minorista'], ['price_wholesale', 'precio mayorista'], ['price_advanced', 'precio desde 6'], ['offer_price', 'precio de oferta']] as const) { const v = p[k]; if (v != null && !(v >= 1 && v <= MAX.price && centOk(v))) return `el ${l} tiene que ser mayor que cero, con coma para los centavos (49.087,50), o quedar vacío` }
   if (p.stock != null && !(Number.isInteger(p.stock) && p.stock >= 0 && p.stock <= MAX.stock)) return 'el stock tiene que ser 0 o un número entero, o quedar vacío si no lo sabés'
   const { price_retail: r, price_wholesale: w, price_advanced: a, offer_price: o } = p
   if (r == null && (w != null || a != null || o != null)) return 'falta el precio minorista'

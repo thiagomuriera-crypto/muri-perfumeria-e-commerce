@@ -3,9 +3,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } fr
 import { IS_DEMO } from '../lib/api.ts'
 import { unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
-import { asset, finder, money, phoneText, plural, safeUrl } from '../lib/util.ts'
+import { finder, money, plural, safeUrl } from '../lib/util.ts'
 import { Cart } from './cart.tsx'
-import { Icon, Logo, Money, Star, WaButton, WaIcon, photo, useDialog, useWa } from './ui.tsx'
+import { Dest, Icon, Logo, Money, Star, Thumb, WaButton, WaIcon, useDialog, useWa } from './ui.tsx'
 
 const NAV = [['/catalogo', 'Catálogo'], ['/catalogo?cat=arabes', 'Perfumes árabes'], ['/catalogo?cat=disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
 /** Más vendidos y Ofertas aparecen solo cuando hay alguno: el menú no lleva a pantallas vacías. */
@@ -20,7 +20,7 @@ export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFoc
     <Icon n="search" /><input id={id} type="search" autoComplete="off" autoFocus={autoFocus} placeholder="Buscá tu perfume" aria-label="Buscar perfumes" role="combobox" aria-expanded={show} aria-controls={id + '-list'} aria-activedescendant={i >= 0 ? `${id}-${i}` : undefined} value={q}
       onFocus={() => setOpen(true)} onChange={e => { setQ(e.target.value); setOpen(true); setI(-1) }} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(x + 1, top.length - 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setI(x => Math.max(x - 1, -1)) } if (e.key === 'Escape') setOpen(false) }} />
     {show && <div className="results" id={id + '-list'} role="listbox">
-      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><img src={asset(photo(p))} alt="" width={44} height={52} /><span><b>{p.name}</b>{p.brand}</span><em>{p.price_retail == null ? 'Consultar' : p.stock === 0 ? 'Sin stock' : money(unitPrice(p, 1)!)}</em></button>)}
+      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><Thumb p={p} /><span><b>{p.name}</b>{p.brand}</span><em>{p.price_retail == null ? 'Consultar' : p.stock === 0 ? 'Sin stock' : money(unitPrice(p, 1)!)}</em></button>)}
       {hits.length > 6 && <button type="submit" className="more">Ver los {hits.length} resultados</button>}
       {!hits.length && <p>No encontramos “{q}”. Probá con otra marca o nota.</p>}</div>}
   </form>
@@ -67,8 +67,8 @@ function Footer() {
 
 /** Solo en la demostración: adónde iría el mensaje y qué diría, sin abrir WhatsApp. */
 function WaDraft() {
-  const { draft, setDraft, content } = useStore(), wa = useWa(), close = () => setDraft(null), d = useDialog(draft !== null, close)
-  return <dialog className="confirm wa-draft" {...d} aria-labelledby="wa-title"><h2 id="wa-title">Así se abriría WhatsApp</h2><p>Es una prueba: no se abre ni se envía nada.</p><dl><dt>Destino</dt><dd>{wa.ok ? phoneText(content.settings.whatsapp) : 'Sin número cargado'}</dd></dl><pre tabIndex={0} aria-label="Mensaje">{draft}</pre><button className="btn wide" onClick={close}>Entendido</button></dialog>
+  const { draft, setDraft } = useStore(), close = () => setDraft(null), d = useDialog(draft !== null, close)
+  return <dialog className="confirm wa-draft" {...d} aria-labelledby="wa-title"><h2 id="wa-title">Así se abriría WhatsApp</h2><p>Es una prueba: no se abre ni se envía nada.</p><Dest key={draft} text={draft ?? ''} /><pre tabIndex={0} aria-label="Mensaje">{draft}</pre><button className="btn wide" onClick={close}>Entendido</button></dialog>
 }
 
 /** Altura de cada pantalla visitada, para volver al mismo lugar del catálogo. */
@@ -85,7 +85,7 @@ export function Layout() {
   useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else if (how === 'POP') { const y = seen.get(loc.key) ?? 0; requestAnimationFrame(() => scrollTo(0, y)) } else if (how === 'PUSH') scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key]) // filtrar reemplaza la dirección y no mueve la página
   useEffect(() => { const f = () => { seen.set(loc.key, scrollY) }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [loc.key])
   return <><a className="skip" href="#contenido">Ir al contenido</a>
-    {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b>, no vende <u>Qué falta</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía falta confirmar: la disponibilidad, el precio desde 6 unidades y las fotos, que son ilustrativas. WhatsApp no se abre: te mostramos el destino y el mensaje.</p></details>}
+    {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b>, no vende <u>Qué falta</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía falta confirmar la disponibilidad y sumar las fotos reales de cada perfume. WhatsApp no se abre: te mostramos el destino y el mensaje.</p></details>}
     <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />{IS_DEMO && <WaDraft />}
     <div className="toasts" role="status" popover="manual" ref={pop}>{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
     {wa.on && <a className="wa-float" {...wa.to(HELLO)} aria-label="Escribinos por WhatsApp"><WaIcon /></a>}</>

@@ -22,6 +22,7 @@ create function public.images_ok(l text[]) returns boolean language sql immutabl
   select cardinality(l) <= 8 and not exists (select 1 from unnest(l) u where not public.image_ok(u))
 $$;
 
+-- Los importes van en pesos con centavos exactos (numeric): nunca en coma flotante ni redondeados al peso.
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique check (slug ~ '^[a-z0-9-]{2,120}$'),
@@ -40,10 +41,10 @@ create table public.products (
   intensity text check (length(intensity) <= 60),
   longevity text check (length(longevity) <= 80),
   occasions text[] not null default '{}',
-  price_retail int check (price_retail between 1 and 99999999),
-  price_wholesale int check (price_wholesale between 1 and 99999999),
-  price_advanced int check (price_advanced between 1 and 99999999),
-  offer_price int check (offer_price between 1 and 99999999),
+  price_retail numeric check (price_retail between 1 and 99999999.99 and price_retail = round(price_retail, 2)),
+  price_wholesale numeric check (price_wholesale between 1 and 99999999.99 and price_wholesale = round(price_wholesale, 2)),
+  price_advanced numeric check (price_advanced between 1 and 99999999.99 and price_advanced = round(price_advanced, 2)),
+  offer_price numeric check (offer_price between 1 and 99999999.99 and offer_price = round(offer_price, 2)),
   offer_ok boolean not null default false,   -- el dueño confirmó que la oferta es real y está vigente
   stock int check (stock between 0 and 99999),              -- null = stock todavía no cargado
   active boolean not null default false,
@@ -51,7 +52,8 @@ create table public.products (
   is_new boolean not null default false,
   bestseller boolean not null default false,
   images text[] not null default '{}' check (public.images_ok(images)),
-  photo_real boolean not null default false, -- false = las imágenes cargadas son ilustrativas
+  photo_real boolean not null default false, -- false = la tienda no muestra las imágenes: falta confirmar que son de este perfume y que hay permiso
+  photo_alt text check (length(photo_alt) <= 160),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint precios_escalonados check (
@@ -80,7 +82,7 @@ create table public.orders (
   province text check (length(province) <= 40), zip text check (length(zip) <= 8), ship_to text check (ship_to in ('domicilio','sucursal')),   -- lo justo para cotizar
   tier smallint not null check (tier in (1,2,3)),
   units int not null check (units > 0),
-  retail_total int not null, total int not null, savings int not null,
+  retail_total numeric not null, total numeric not null, savings numeric not null check (savings >= 0),
   created_at timestamptz not null default now(),
   confirmed_at timestamptz, confirmed_by uuid references auth.users(id)
 );
@@ -91,7 +93,7 @@ create table public.order_items (
   order_id uuid not null references public.orders(id) on delete cascade,
   product_id uuid not null references public.products(id),   -- un perfume vendido no se borra: se despublica
   title text not null, qty int not null check (qty > 0),
-  retail_price int not null, unit_price int not null,
+  retail_price numeric not null, unit_price numeric not null,
   unique (order_id, product_id)
 );
 create index on public.order_items (product_id);
@@ -124,7 +126,7 @@ declare v jsonb := new.value;
 begin
   if jsonb_typeof(v) <> (case when new.key in ('settings','home') then 'object' else 'array' end) then raise exception 'CONTENIDO_INVALIDO'; end if;
   if new.key = 'settings' and (
-    length(regexp_replace(coalesce(v->>'whatsapp', ''), '\D', '', 'g')) not in (0,10,11,12,13,14,15) or coalesce(v->>'map_query', '') ~ '\d'
+    regexp_replace(coalesce(v->>'whatsapp', ''), '\D', '', 'g') !~ '^(549[1-9][0-9]{9})?$' or coalesce(jsonb_typeof(v->'advanced_on'), 'boolean') <> 'boolean' or coalesce(v->>'map_query', '') ~ '\d'
     or coalesce(v->>'instagram_url', '') !~ '^(https://\S+)?$' or coalesce(v->>'mercadolibre_url', '') !~ '^(https://\S+)?$') then raise exception 'CONTENIDO_INVALIDO'; end if;
   if exists (select 1 from jsonb_path_query(v, '$.**.url') u where (u #>> '{}') !~ '^(https://\S+)?$')
     or exists (select 1 from jsonb_path_query(v, '$.**.to') u where (u #>> '{}') !~ '^/([^/\\]|$)')
@@ -177,13 +179,13 @@ create policy admin_leer on public.order_events for select to authenticated usin
 create policy admin_leer on public.stock_movements for select to authenticated using ((select public.is_admin()));
 
 -- ───────── Precios ─────────
--- Escala según el TOTAL de perfumes del pedido: 1-2 minorista, 3-5 mayorista, 6+ mayorista avanzado.
--- Mientras ningún perfume publicado tenga precio desde 6, create_order aplica el mayorista también desde 6.
+-- Escala según el TOTAL de perfumes del pedido: 1-2 minorista; desde 3, mayorista, sin tope.
+-- El escalón 3 (desde 6) está preparado y apagado: create_order lo usa solo si advanced_on está activado en el contenido y hay precios cargados.
 create function public.tier_for(units int) returns int language sql immutable set search_path = '' as $$
   select case when units >= 6 then 3 when units >= 3 then 2 else 1 end
 $$;
 -- Precio de la escala alcanzada (no acumulativo). Una oferta solo aplica si es más baja que ese precio.
-create function public.unit_price(p public.products, tier int) returns int language sql immutable set search_path = '' as $$
+create function public.unit_price(p public.products, tier int) returns numeric language sql immutable set search_path = '' as $$
   select least(p.offer_price, case tier
     when 3 then coalesce(p.price_advanced, p.price_wholesale, p.price_retail)
     when 2 then coalesce(p.price_wholesale, p.price_retail)
@@ -192,10 +194,10 @@ $$;
 
 -- ───────── Crear pedido (público) ─────────
 -- items: [{"slug":"...","qty":1}]. Ignora cualquier precio que mande el navegador; p_expected solo sirve para avisar si cambió.
-create function public.create_order(p_items jsonb, p_key uuid, p_expected int, p_name text default null, p_delivery text default null, p_place text default null,
+create function public.create_order(p_items jsonb, p_key uuid, p_expected numeric, p_name text default null, p_delivery text default null, p_place text default null,
   p_province text default null, p_zip text default null, p_ship_to text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_units int; v_lines int; v_found int; v_tier int; v_retail int; v_total int; v_order public.orders; v_bad text;
+declare v_units int; v_lines int; v_found int; v_tier int; v_retail numeric; v_total numeric; v_order public.orders; v_bad text;
   v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 80); v_place text := left(trim(regexp_replace(coalesce(p_place, ''), '\s+', ' ', 'g')), 80);
   v_zip text := upper(regexp_replace(coalesce(p_zip, ''), '\s', '', 'g')); v_ship text := nullif(p_ship_to, '');
   v_provinces constant text[] := array['Ciudad Autónoma de Buenos Aires','Buenos Aires','Catamarca','Chaco','Chubut','Córdoba','Corrientes','Entre Ríos','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','Neuquén','Río Negro','Salta','San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','Tucumán'];
@@ -212,7 +214,7 @@ begin
     if length(v_name) < 2 or p_delivery is null or p_delivery not in ('retiro','moto','envio')
       or (p_delivery <> 'retiro' and (length(v_place) < 3 or p_province is null or p_province <> all (v_provinces)))
       or (p_delivery = 'envio' and (v_zip !~ '^([A-Z][0-9]{4}[A-Z]{3}|[0-9]{4})$' or coalesce(v_ship, 'domicilio') not in ('domicilio','sucursal'))) then raise exception 'DATOS_INCOMPLETOS'; end if;
-    if not exists (select 1 from public.site_content where key = 'settings' and length(regexp_replace(coalesce(value->>'whatsapp', ''), '\D', '', 'g')) between 10 and 15) then raise exception 'SIN_DESTINATARIO'; end if;
+    if not exists (select 1 from public.site_content where key = 'settings' and regexp_replace(coalesce(value->>'whatsapp', ''), '\D', '', 'g') ~ '^549[1-9][0-9]{9}$') then raise exception 'SIN_DESTINATARIO'; end if;
     -- freno contra abuso: 8 pedidos por origen cada 10 minutos y 30 por minuto en total.
     -- El origen solo se toma del encabezado que pone Cloudflare delante de Supabase. x-forwarded-for lo puede inventar cualquiera, así que no se usa.
     perform pg_advisory_xact_lock(7001);
@@ -232,7 +234,8 @@ begin
     if v_bad is not null then raise exception 'SIN_STOCK: %', v_bad; end if;
 
     v_tier := public.tier_for(v_units);
-    if v_tier = 3 and not exists (select 1 from public.products where active and price_advanced is not null) then v_tier := 2; end if;   -- precio desde 6 a confirmar
+    if v_tier = 3 and not (exists (select 1 from public.site_content where key = 'settings' and value->'advanced_on' = 'true'::jsonb)
+      and exists (select 1 from public.products where active and price_advanced is not null)) then v_tier := 2; end if;   -- tarifa desde 6 apagada: rige el mayorista
     select sum(p.price_retail * l.qty), sum(public.unit_price(p, v_tier) * l.qty) into v_retail, v_total from pg_temp._lineas l join public.products p using (slug);
     if p_expected is distinct from v_total then raise exception 'PRECIO_CAMBIO'; end if;
 
@@ -314,7 +317,7 @@ end $$;
 -- Cada cambio trae solo los campos tocados ("set") y el valor que se veía ("was"). Si ese campo cambió, por ejemplo por una venta, se rechaza.
 create function public.save_products(p_items jsonb) returns int language plpgsql security definer set search_path = '' as $$
 declare i jsonb; v public.products; n public.products; v_set jsonb; v_count int := 0;
-  v_fields constant text[] := array['brand','name','category','gender','family','concentration','ml','description','notes_top','notes_heart','notes_base','intensity','longevity','occasions','price_retail','price_wholesale','price_advanced','offer_price','offer_ok','stock','active','featured','is_new','bestseller','images','photo_real'];
+  v_fields constant text[] := array['brand','name','category','gender','family','concentration','ml','description','notes_top','notes_heart','notes_base','intensity','longevity','occasions','price_retail','price_wholesale','price_advanced','offer_price','offer_ok','stock','active','featured','is_new','bestseller','images','photo_real','photo_alt'];
 begin
   if not public.is_admin() then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 3000 then raise exception 'PRODUCTO_INVALIDO'; end if;
@@ -339,8 +342,8 @@ begin
         else
           if exists (select 1 from jsonb_object_keys(v_set) k where to_jsonb(v)->k is distinct from coalesce(i->'was'->k, 'null')) then raise exception 'CAMBIO_MIENTRAS: %', v.brand || ' ' || v.name; end if;
           n := jsonb_populate_record(v, v_set);
-          update public.products set (brand, name, category, gender, family, concentration, ml, description, notes_top, notes_heart, notes_base, intensity, longevity, occasions, price_retail, price_wholesale, price_advanced, offer_price, offer_ok, stock, active, featured, is_new, bestseller, images, photo_real)
-            = (n.brand, n.name, n.category, n.gender, n.family, n.concentration, n.ml, n.description, n.notes_top, n.notes_heart, n.notes_base, n.intensity, n.longevity, n.occasions, n.price_retail, n.price_wholesale, n.price_advanced, n.offer_price, n.offer_ok, n.stock, n.active, n.featured, n.is_new, n.bestseller, n.images, n.photo_real) where id = v.id;
+          update public.products set (brand, name, category, gender, family, concentration, ml, description, notes_top, notes_heart, notes_base, intensity, longevity, occasions, price_retail, price_wholesale, price_advanced, offer_price, offer_ok, stock, active, featured, is_new, bestseller, images, photo_real, photo_alt)
+            = (n.brand, n.name, n.category, n.gender, n.family, n.concentration, n.ml, n.description, n.notes_top, n.notes_heart, n.notes_base, n.intensity, n.longevity, n.occasions, n.price_retail, n.price_wholesale, n.price_advanced, n.offer_price, n.offer_ok, n.stock, n.active, n.featured, n.is_new, n.bestseller, n.images, n.photo_real, n.photo_alt) where id = v.id;
           if n.stock is distinct from v.stock then insert into public.stock_movements (product_id, delta, reason) values (v.id, coalesce(n.stock, 0) - coalesce(v.stock, 0), case when n.stock is null then 'stock sin cargar' when v.stock is null then 'carga de stock' else 'ajuste del panel' end); end if;
         end if;
       end if;
@@ -351,14 +354,14 @@ begin
   return v_count;
 end $$;
 
-revoke all on function public.create_order(jsonb, uuid, int, text, text, text, text, text, text), public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.plain(text), public.touch(), public.check_content(), public.image_ok(text), public.images_ok(text[]), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
-grant execute on function public.create_order(jsonb, uuid, int, text, text, text, text, text, text) to anon, authenticated;
+revoke all on function public.create_order(jsonb, uuid, numeric, text, text, text, text, text, text), public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.plain(text), public.touch(), public.check_content(), public.image_ok(text), public.images_ok(text[]), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
+grant execute on function public.create_order(jsonb, uuid, numeric, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.image_ok(text) to authenticated;
 
 -- ───────── Imágenes ─────────
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('imagenes', 'imagenes', true, 5242880, array['image/webp','image/jpeg','image/png']) on conflict (id) do nothing;
-create policy muri_admin_ins on storage.objects for insert to authenticated with check (bucket_id = 'imagenes' and (select public.is_admin()));
-create policy muri_admin_upd on storage.objects for update to authenticated using (bucket_id = 'imagenes' and (select public.is_admin()));
+create policy muri_admin_ins on storage.objects for insert to authenticated with check (bucket_id = 'imagenes' and name ~ '^[A-Za-z0-9_-]+\.(webp|png|jpe?g)$' and (select public.is_admin()));
+create policy muri_admin_upd on storage.objects for update to authenticated using (bucket_id = 'imagenes' and (select public.is_admin())) with check (bucket_id = 'imagenes' and name ~ '^[A-Za-z0-9_-]+\.(webp|png|jpe?g)$' and (select public.is_admin()));
 create policy muri_admin_del on storage.objects for delete to authenticated using (bucket_id = 'imagenes' and (select public.is_admin()));
 create policy muri_admin_sel on storage.objects for select to authenticated using (bucket_id = 'imagenes' and (select public.is_admin()));

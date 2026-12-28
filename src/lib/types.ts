@@ -4,13 +4,13 @@ export interface Product {
   gender: string | null; family: string | null; concentration: string | null; ml: number | null; description: string | null
   notes_top: string[]; notes_heart: string[]; notes_base: string[]; intensity: string | null; longevity: string | null; occasions: string[]
   price_retail: number | null; price_wholesale: number | null; price_advanced: number | null; offer_price: number | null; /** El dueño confirmó que la oferta es real y está vigente. */ offer_ok?: boolean
-  stock: number | null; active: boolean; featured: boolean; is_new: boolean; bestseller: boolean; images: string[]; /** Las imágenes cargadas son del producto real; si no, se rotulan como ilustrativas. */ photo_real?: boolean; created_at?: string
+  stock: number | null; active: boolean; featured: boolean; is_new: boolean; bestseller: boolean; images: string[]; /** Las imágenes cargadas son de este perfume y hay permiso para usarlas. Sin confirmar, la tienda no las muestra. */ photo_real?: boolean; /** Descripción de la foto para lectores de pantalla; vacía = marca y nombre. */ photo_alt?: string | null; created_at?: string
 }
 export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }
 export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos' }
 export interface Content {
-  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; /** Transportista nacional: se nombra solo si aceptó perfumes con alcohol. */ carrier?: string; carrier_ok?: boolean; pickup_text: string; map_query: string }
+  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; /** Transportista nacional: se nombra solo si aceptó perfumes con alcohol. */ carrier?: string; carrier_ok?: boolean; pickup_text: string; map_query: string; /** Activa la tarifa desde 6 unidades. Apagada, desde 3 rige siempre el mayorista. */ advanced_on?: boolean }
   banners: Banner[]
   faqs: { q: string; a: string }[]
   testimonials: { name: string; text: string; image: string; source: string; /** Hay permiso del cliente para publicarlo. */ ok?: boolean }[]

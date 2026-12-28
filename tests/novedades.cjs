@@ -1,9 +1,9 @@
 // Recién llegados y asesoramiento. Uso: servidor en http://localhost:4173 y luego  node tests/novedades.cjs
 // Ningún paso abre WhatsApp: solo se lee el enlace armado.
 const { seed, NEWS } = require('./demo.cjs')
-const { chromium } = require('playwright'), assert = require('assert/strict'), U = 'http://localhost:4173', n = s => Number(s.replace(/\D/g, '')), KEY = 'muri-demo-2'
+const { chromium } = require('playwright'), assert = require('assert/strict'), U = 'http://localhost:4173', n = s => Number(s.replace(/[^\d,]/g, '').replace(',', '.')), KEY = 'muri-demo-3'
 const open = async (b, w, o = { news: NEWS }) => { const m = w < 760, c = await b.newContext({ viewport: { width: w, height: 800 }, hasTouch: m, isMobile: m, reducedMotion: 'reduce' }), p = (await seed(c, o), await c.newPage()); p.errs = []; p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message)); await p.goto(U); await p.waitForSelector('.fresh'); return p }
-const names = p => p.locator('.fresh h3, .fresh-name b').allInnerTexts(), msg = async p => { await p.click('.adv-box .btn'); const t = await p.innerText('.wa-draft pre'), d = await p.innerText('.wa-draft dd'); await p.click('.wa-draft .btn'); assert.match(d, /Sin número|\+54 9/); return t }
+const names = p => p.locator('.fresh h3, .fresh-name b').allInnerTexts(), msg = async p => { await p.click('.adv-box .btn'); const t = await p.innerText('.wa-draft pre'), d = await p.innerText('.wa-draft .dest'); await p.click('.wa-draft .btn'); assert.match(d, /sin número|\+54 9 \d\d ••••/); return t }
 async function sizes(b, w) {
   const p = await open(b, w), fits = sel => p.evaluate(sel => { const r = document.createRange(), bad = []; for (const e of document.querySelectorAll(sel)) { r.selectNodeContents(e); const q = r.getBoundingClientRect(), z = e.closest('li,.fresh-hot>div,.adv-box,.adv-opts button').getBoundingClientRect(); if (q.width && (q.right > z.right + 1 || q.left < z.left - 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')) bad.push(e.className + ' ' + e.textContent) } return { bad, x: document.documentElement.scrollWidth - innerWidth } }, sel)
   const F = '.fresh h3,.fresh-name b,.fresh-name small,.new-price,.fresh-hot .btn', ok = async s => assert.deepEqual(await fits(s), { bad: [], x: 0 }, `${w}px`)

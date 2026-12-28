@@ -8,7 +8,7 @@ import { availability, finder, newest, plural, title } from '../lib/util.ts'
 import { useMeta } from './product.tsx'
 const GENDER: Record<string, string> = { femenino: 'Femenino', masculino: 'Masculino', unisex: 'Unisex' }, AV: Record<string, string> = { in: 'Disponible', low: 'Últimas unidades', tbc: 'Disponibilidad a confirmar', out: 'Sin stock', ask: 'Consultar precio' }
 export const PRICE: [string, string, (n: number) => boolean][] = [['a', 'Hasta $50.000', n => n <= 50000], ['b', '$50.000 a $65.000', n => n > 50000 && n <= 65000], ['c', '$65.000 a $90.000', n => n > 65000 && n <= 90000], ['d', 'Más de $90.000', n => n > 90000]]
-const VIEW: Record<string, [string, (p: Product) => boolean]> = { vendidos: ['Más vendidos', p => p.bestseller], nuevos: ['Nuevos ingresos', p => p.is_new], ofertas: ['Ofertas', p => p.offer_price != null], destacados: ['Destacados', p => p.featured] }
+const VIEW: Record<string, [string, (p: Product) => boolean]> = { vendidos: ['Más vendidos', p => p.bestseller], nuevos: ['Nuevos ingresos', p => p.is_new], ofertas: ['Ofertas', p => p.offer_price != null], destacados: ['Fragancias destacadas', p => p.featured] }
 const getters: Record<string, (p: Product) => string | null> = { cat: p => p.category, marca: p => p.brand, genero: p => p.gender, familia: p => p.family, conc: p => p.concentration, disp: p => availability(p).k, precio: p => p.price_retail == null ? null : PRICE.find(x => x[2](unitPrice(p, 1)!))![0] }
 /** Cuántas tarjetas había a la vista en cada visita: al volver de una ficha se ve lo mismo. */
 const opened = new Map<string, number>()

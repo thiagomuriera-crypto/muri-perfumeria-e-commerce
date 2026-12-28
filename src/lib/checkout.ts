@@ -5,7 +5,7 @@ import { money, plural } from './util.ts'
 export const DELIVERY: { k: Delivery; name: string; place?: string; hint: string; next: string }[] = [
   { k: 'retiro', name: 'Retiro', hint: 'En nuestro depósito de Remedios de Escalada, Zona Sur. El día, el horario y la dirección exacta los coordinamos por WhatsApp.', next: ', el día y el horario del retiro' },
   { k: 'moto', name: 'Motomensajería', place: 'Barrio o localidad', hint: 'La cotizamos en el momento, según tu zona y la disponibilidad.', next: ' y te cotizamos la motomensajería' },
-  { k: 'envio', name: 'Envío nacional', place: 'Localidad', hint: 'A cotizar según los perfumes, tu localidad y el transportista.', next: ' y te cotizamos el envío' }
+  { k: 'envio', name: 'Envío nacional', place: 'Localidad', hint: 'Lo cotizamos según los perfumes y tu localidad, con un transportista que acepte perfumes con alcohol.', next: ' y te cotizamos el envío' }
 ]
 // La base tiene la misma lista.
 export const PROVINCES = ['Ciudad Autónoma de Buenos Aires', 'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán']
@@ -28,9 +28,9 @@ export function infoErrors(raw: OrderInfo): InfoErrors {
   return e
 }
 export function orderMessage(o: OrderResult, raw: OrderInfo, test = false) {
-  const i = cleanInfo(raw), how = { retiro: 'retiro coordinado en Remedios de Escalada', moto: `motomensajería a cotizar, ${placeText(i)}`, envio: `envío nacional a cotizar, ${placeText(i)}`, '': 'a coordinar' }[i.delivery], pending = o.units >= 6 && o.tier < 3
+  const i = cleanInfo(raw), how = { retiro: 'retiro coordinado en Remedios de Escalada', moto: `motomensajería a cotizar, ${placeText(i)}`, envio: `envío nacional a cotizar, ${placeText(i)}`, '': 'a coordinar' }[i.delivery]
   return [...(test ? ['MENSAJE DE PRUEBA: no es un pedido real.', ''] : []), `Hola, MURI. Soy ${i.name}. Quiero hacer este pedido:`, '',
     ...o.items.flatMap((x, n) => [`${n + 1}. ${x.title}`, `${x.qty} x ${money(x.unit_price)} = ${money(x.unit_price * x.qty)}`, '']),
-    `Cantidad: ${plural(o.units)}`, `Tarifa: ${tierName(o.tier).toLowerCase()}`, ...(o.savings > 0 ? [`Subtotal a precio minorista: ${money(o.total + o.savings)}`, `Ahorro: ${money(o.savings)}`] : []), `Total de los perfumes: ${money(o.total)}`, ...(pending ? ['Precio desde 6 unidades: a confirmar'] : []), ...(i.delivery === 'retiro' ? [] : ['Envío: no incluido']), '',
+    `Cantidad: ${plural(o.units)}`, `Tarifa: ${tierName(o.tier).toLowerCase()}`, ...(o.savings > 0 ? [`Subtotal a precio minorista: ${money(o.total + o.savings)}`, `Ahorro: ${money(o.savings)}`] : []), `Total de los perfumes: ${money(o.total)}`, ...(i.delivery === 'retiro' ? [] : ['Envío: no incluido']), '',
     `Entrega: ${how}`, `Pedido N.º ${o.number}`, '', 'Queda sujeto a que me confirmen la disponibilidad, el pago y la entrega.'].join('\n')
 }

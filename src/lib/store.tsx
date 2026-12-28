@@ -8,7 +8,7 @@ interface Toast { id: number; text: string; big?: boolean }
 interface Store {
   products: Product[]; categories: Category[]; content: Content; reload: () => Promise<Product[]>; /** Vuelve a leer precios y stock; si no hay conexión, sigue con lo que hay. */ refresh: () => Promise<void>
   /** Cambios que afectaron el pedido (stock, precio, publicación). */ notices: string[]; dismiss: () => void
-  lines: { product: Product; qty: number }[]; sum: ReturnType<typeof totals>; /** Hay tarifa desde 6 confirmada. */ adv: boolean; qtyOf: (slug: string) => number
+  lines: { product: Product; qty: number }[]; sum: ReturnType<typeof totals>; /** La tarifa desde 6 está activada y cargada. */ adv: boolean; qtyOf: (slug: string) => number
   setQty: (slug: string, qty: number) => void; add: (p: Product, qty?: number, from?: Element | null) => void; clear: () => void
   /** Mensaje que se abriría en WhatsApp: la demostración lo muestra en lugar de abrirlo. */ draft: string | null; setDraft: (t: string | null) => void
   cartOpen: boolean; setCartOpen: (v: boolean) => void; toasts: Toast[]; toast: (t: string, big?: boolean) => void
@@ -57,7 +57,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((text: string, big?: boolean) => { const id = Math.random(); setToasts(t => [...t.filter(x => !(big && x.big)).slice(-1), { id, text, big }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), big ? 4200 : 2800) }, [])
   const map = useMemo(() => new Map(data?.products.map(p => [p.slug, p])), [data])
   const lines = useMemo(() => raw.flatMap(l => { const product = map.get(l.slug); if (!product || !buyable(product)) return []; return [{ product, qty: product.stock == null ? l.qty : Math.min(l.qty, product.stock) }] }), [raw, map])
-  const adv = !!data && hasAdvanced(data.products), sum = useMemo(() => totals(lines, adv), [lines, adv])
+  const adv = !!data && hasAdvanced(data.content.settings.advanced_on, data.products), sum = useMemo(() => totals(lines, adv), [lines, adv])
   const [draft, setDraft] = useState<string | null>(null)
   const prev = useRef<number | null>(null)
   useEffect(() => {

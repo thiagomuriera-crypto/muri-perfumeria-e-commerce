@@ -4,6 +4,7 @@
 [build.environment]
   NODE_VERSION = "22"
   MURI_REAL = "1"
+# MURI_INDEX = "1" se carga SOLO en el sitio de producción, el día del lanzamiento. Sin ella, ninguna página se ofrece a los buscadores.
 # Sin comodín general: lo que no existe responde 404 (dist/404.html). Un perfume cargado después de compilar igual abre.
 [[redirects]]
   from = "/producto/*"
@@ -17,9 +18,15 @@
   for = "/*"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co https://www.google.com/maps; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
 [[headers]]
   for = "/assets/*"
   [headers.values]

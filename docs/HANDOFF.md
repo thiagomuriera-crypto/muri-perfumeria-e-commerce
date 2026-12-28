@@ -15,17 +15,20 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Carrito y pedido por WhatsApp | aprobada | `207bab5` |
 | Panel, persistencia y seguridad | aprobada (correcciones en la auditoría) | `8bc5eb8` |
 | Auditoría final integral | aprobada en general | `2a2c86e` |
-| Datos reales: precios, disponibilidad, logística, fotos e infraestructura | hecha, en revisión | misma rama y PR 1 |
+| Datos reales: precios, disponibilidad, logística, fotos e infraestructura | aprobada con correcciones | `bba8f30` |
+| Versión candidata: centavos, dos escalones, fotos pendientes, entrega sin pie fijo, WhatsApp y puesta en marcha | hecha, en revisión | misma rama y PR 1 |
 
 ## Reglas que no se tocan sin el dueño
-- Precios, escala por total de unidades (1-2, 3-5, 6+), márgenes y stock.
+- Precios, escala por total de unidades (1-2 minorista, desde 3 mayorista), márgenes y stock.
 - Publicar, contratar, conectar cuentas o cargar claves.
 - Nada inventado: testimonios, estadísticas, reputación, notas olfativas, fechas, transportes, costos ni horarios.
 - Datos confirmados: más de 2 años de trayectoria, retiro coordinado en Remedios de Escalada, motomensajería y envíos nacionales, ambos a cotizar. Hay un WhatsApp comercial confirmado: el dueño lo tiene y no se escribe en este repositorio.
 
 ## Cómo se comporta lo que falta
-- **Sin verificar, no se muestra:** más vendidos, novedades (sección y banner), Instagram, Mercado Libre, testimonios y contadores aparecen solo al cargarlos en el panel. En su lugar, la portada muestra un perfume por marca, sin decir que son los preferidos.
-- **Precio desde 6:** la planilla trae dos escalones. Mientras nadie cargue el tercero, figura "A confirmar" y se cobra el mayorista, en la web y en la base. No existe un tramo de 12.
+- **Sin verificar, no se muestra:** más vendidos, novedades (sección y banner), Instagram, Mercado Libre, testimonios y contadores aparecen solo al cargarlos en el panel. En su lugar, la portada muestra "Explorá el catálogo", con un perfume por marca. Con 3 o más marcados como destacados en el panel pasa a "Fragancias destacadas", sin decir que sean los más vendidos.
+- **Dos escalones:** 1 o 2 minorista; desde 3, mayorista para todo el pedido, también en 6, 11, 12 o más. Es la planilla del dueño, no una escala nueva. El código conserva un tercer escalón desde 6, **apagado**: aparece solo si se activa en Contenido y además hay precios cargados. La base exige lo mismo.
+- **Centavos:** los precios son los de la planilla, exactos. Se guardan como decimal exacto y se suman en centavos enteros, en la web y en la base. 17 mayoristas del catálogo traen medio centavo (por ejemplo, 45.740,625): eso no se puede cobrar y va al centavo más cercano, hacia arriba.
+- **Fotos:** sin foto autorizada se ve "Foto pendiente".
 - **Modo real:** lo que no tiene datos no aparece. Sin un WhatsApp válido no hay botones de WhatsApp, no se muestra el asesoramiento y no se puede enviar el pedido.
 - Mercado Libre muestra ventas y reputación solo si hay enlace y se marcó que fueron revisadas. Un testimonio no se guarda sin confirmar el permiso.
 - El mapa usa solo la localidad. Si Google no responde, quedan la zona escrita y el enlace.
@@ -41,10 +44,12 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Dos pasos:** perfumes, y después entrega. Precio por la suma de unidades, con ahorro contra el precio minorista.
 - **Estado del pedido:** es una franja del encabezado (`OrderBar`). No hay avisos del pedido flotando sobre el contenido.
 - **Datos mínimos:** nombre y modalidad. Motomensajería pide provincia y barrio o localidad. Envío nacional pide provincia, localidad y código postal, con preferencia opcional de domicilio o sucursal. No se pide dirección, DNI, teléfono ni datos de pago.
+- **Entrega:** el paso entero se desplaza junto y el total va después del formulario; nada fijo tapa los campos. La modalidad y sus datos se conservan al volver a los perfumes.
 - **Costo:** el envío nunca está incluido. El carrito y el mensaje lo dicen.
 - **Transportista:** no se nombra ninguno. El panel tiene un campo, y se muestra solo al marcar que aceptó perfumes con alcohol. Correo Argentino informa que no transporta líquidos inflamables: no prometerlo sin una confirmación específica.
 - **Cambios de stock o precio:** al abrir el carrito, o al volver a la pestaña, se releen. Si algo cambió, se ajusta, se recalcula y se avisa.
-- **Demostración:** arma un mensaje marcado como prueba y **no abre WhatsApp**. Todos los botones muestran el destino y el texto en pantalla. El destino de la vista previa privada sale de `VITE_DEMO_WHATSAPP`, en un archivo que git ignora.
+- **Demostración:** arma un mensaje marcado como prueba y **no abre WhatsApp**. Todos los botones muestran el destino tapado (se destapa a pedido), la dirección final y el texto. El destino de la vista previa privada sale de `VITE_DEMO_WHATSAPP`, en un archivo que git ignora.
+- **Número:** 54 9, área y número, 13 dígitos. Sin eso el pedido queda deshabilitado y la base lo rechaza (`SIN_DESTINATARIO`).
 - **Modo real:** la base valida lo mismo que la pantalla (`src/lib/checkout.ts` y `create_order`): datos completos, destinatario, producto publicado con precio, stock y total. Un reintento sin cambios no duplica el pedido. WhatsApp se abre solo si la base lo aceptó, y el cliente tiene que enviar el mensaje.
 - **Stock:** no se descuenta con el carrito ni con el mensaje; solo cuando el dueño confirma la venta.
 - **Migración:** se editó `0001_muri.sql` porque todavía no se aplicó en ninguna base. Guarda localidad, provincia, código postal y preferencia (`orders.place`, `province`, `zip`, `ship_to`), visibles solo para el administrador.
@@ -53,7 +58,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Productos:** lista pensada para celular con precios por escalón, stock y publicación. Se guardan juntos o no se guarda ninguno. Un valor inválido se explica; nunca se corrige solo.
 - **Stock:** vacío = "a confirmar"; 0 = "sin stock". Son estados distintos en el panel, la tienda y la base.
 - **Identificador:** se crea una vez y no cambia al editar el nombre. No se admiten dos perfumes con la misma marca, nombre, contenido y concentración.
-- **Fotos:** se rotulan "Imagen ilustrativa" hasta marcar que son reales. Las reales se ven enteras sobre blanco, en el mismo marco. Cobertura y permisos: [FOTOS](FOTOS.md). Se vuelven a dibujar antes de subir, así que no viaja la ubicación.
+- **Fotos:** la tienda no las muestra hasta marcar que son reales y que hay permiso. Se ven enteras sobre blanco, en el mismo marco que "Foto pendiente". La pestaña Fotos carga varias por nombre exacto de archivo, con vista previa y deshacer. Instructivo y pendientes: [FOTOS](FOTOS.md). Se vuelven a dibujar antes de subir, así que no viaja la ubicación.
 - **Ofertas:** exigen confirmar que son reales y están vigentes.
 - **Eliminar o despublicar:** un perfume que figura en un pedido no se elimina. Despublicado no se ve ni se compra, y conserva su historial.
 - **Dos pantallas a la vez:** cada cambio manda el valor que se veía. Si otro lo modificó (por ejemplo, una venta), se rechaza, se muestran los datos nuevos y se conserva el resto de lo escrito.
@@ -86,7 +91,7 @@ Un pedido guarda nombre, modalidad, localidad, provincia, código postal y prefe
 Si Manrope no llega en un segundo, esa visita usa la letra de espera y no la cambia después. Así nada se corre: 0 px con demoras de 0,6, 2 y 5 segundos en cinco anchos. A cambio, esa primera visita se ve con otra letra; la siguiente ya la tiene guardada.
 
 ## Pruebas
-Con `npm run build` y `dist` servido en `localhost:4173`:
+Todo junto: `npm run revisar`. De a una, con `npm run build` y `node tests/servidor.cjs dist 4173`, que aplica las reglas de `netlify.toml`:
 
 | Prueba | Cubre |
 |---|---|
@@ -99,18 +104,20 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 | `node tests/catalogo.cjs` | buscador, filtros, orden, stock, fichas y siete anchos |
 | `node tests/carrito.cjs` | escalones, cantidades, vaciado, cambios de stock y precio, pedido de prueba, superposiciones en siete anchos |
 | `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos |
+| `node tests/rutas.cjs` | rutas, 404, encabezados, política de contenido e indexación con las reglas de Netlify |
+| `node tests/whatsapp.cjs` | destino y dirección final de la vista privada, sin mostrar el número; que no esté en la versión pública ni en el historial |
 | `node tests/recorrido.cjs [planilla.xlsx]` | compra completa y panel |
 | `node tests/produccion.cjs` | modo real con base simulada, ingreso, red caída, sesión vencida y la política de seguridad de `netlify.toml` (sin servidor) |
-| `npm run test:db` | base de datos: permisos, ataques sin sesión, validación y ventas simultáneas y precios iguales entre web y base (necesita Postgres) |
+| `npm run test:db` | base de datos: permisos, ataques sin sesión, validación y ventas simultáneas, precios iguales entre web y base, administrador inicial, `verificar.sql`, respaldo y recuperación (necesita Postgres) |
 | `POSTGREST=… bash tests/integracion.sh` | la tienda real contra PostgREST y Postgres locales: ataques por HTTP, pedido, venta, reversión, importación y 331 pedidos. Solo el ingreso está simulado |
 | `AXE=… node tests/auditoria.cjs [anchos\|enlaces\|axe\|teclado\|peso]` | ocho tamaños (incluye celular acostado y 200 % de zoom), enlaces, accesibilidad, foco visible, peso y estabilidad |
 
 ## Lista de lanzamiento
 **Datos del dueño**
-- [ ] Precio desde 6 unidades, y si habrá otro desde 12.
-- [ ] Centavos: 0,5 y fracciones de la planilla se ajustan al peso más cercano. Confirmar que sirve.
+- [ ] Si más adelante quiere un tercer precio. Hoy no hace falta: desde 3 rige el mayorista.
+- [ ] Confirmar el redondeo del medio centavo en 17 precios mayoristas.
 - [ ] Hawas Ice: está dos veces en la planilla con datos distintos; decidir cuál vale. Hasta entonces dice "Consultar precio" y no se compra.
-- [ ] Precio de los 6 perfumes sin precio.
+- [ ] Precio de los otros 6 perfumes sin precio.
 - [ ] Stock real.
 - [ ] Más vendidos y novedades reales, con su orden.
 - [ ] Cargar el WhatsApp en el panel de la tienda real.

@@ -1,6 +1,7 @@
 import { EMPTY, applyChanges, creation, diff, duplicateOf, newSlug, productError, type Change } from './products.ts'
+import { toCent } from './pricing.ts'
 import type { Category, Product } from './types.ts'
-import { slugify, title } from './util.ts'
+import { money, priceText, slugify, title } from './util.ts'
 export type Cell = string | number | boolean | Date | null | undefined
 export interface Row { line: number; name: string; id?: string; brand?: string; category?: string; retail?: number; wholesale?: number; advanced?: number; offer?: number; stock?: number; ml?: number; concentration?: string; gender?: string; family?: string; bad?: string }
 export type Key = Exclude<keyof Row, 'line' | 'bad'>
@@ -39,13 +40,12 @@ export function parseRows(rows: Cell[][], h: { at: number; cols: Column[] } = re
 export interface Item { line: number; p: Product; change: Change; fields: { k: string; a: unknown; b: unknown }[] }
 export const LABEL: Record<string, string> = { price_retail: 'Minorista', price_wholesale: 'Mayorista', price_advanced: 'Desde 6', offer_price: 'Oferta', stock: 'Stock', ml: 'Mililitros', concentration: 'Concentración', gender: 'Género', family: 'Familia', category: 'Categoría', offer_ok: 'Oferta confirmada' }
 /** Compara la planilla con el catálogo sin tocar nada. Cada fila termina en un solo lugar: se aplica, ya está igual o se omite con su motivo. */
-export function plan(rows: Row[], current: Product[], round: boolean, categories?: Category[], offersOk = false) {
+export function plan(rows: Row[], current: Product[], categories?: Category[], offersOk = false) {
   const update: Item[] = [], create: Item[] = [], issues: string[] = [], groups = new Map<string, Row[]>(), omitted: number[] = [], same: number[] = [], notes: string[] = []
   const skip = (g: Row[], why: string) => { omitted.push(...g.map(x => x.line)); issues.push(`${g.length > 1 ? 'Filas' : 'Fila'} ${g.map(x => x.line).join(' y ')}, ${g[0].name || g[0].id || 'sin nombre'}: ${why}`) }
   const brands = [...new Set(current.map(p => p.brand).filter(Boolean))].sort((a, b) => b.length - a.length), cats = categories?.map(c => c.slug)
-  const money = (n?: number) => n == null || n === 0 ? undefined : round ? Math.round(n / 100) * 100 : Math.round(n) // sin redondeo solo se quitan los centavos
-  // Un precio que ya es el redondeo del valor de la planilla se deja como está (47.250 no pasa de 47.200 a 47.300).
-  const keep = (n: number | undefined, now?: number | null) => round && n && now && now % 100 === 0 && Math.abs(now - n) <= 50 ? now : money(n)
+  // El precio entra tal como está en la planilla, con sus centavos. Lo único que no existe en pesos es la fracción de centavo.
+  const odd: string[] = [], cent = (n?: number) => { if (!n) return undefined; const c = toCent(n); if (Math.abs(c - n) > 1e-6) odd.push(`${n.toLocaleString('es-AR', { maximumFractionDigits: 6 })} pasa a ${money(c)}`); return c }
   const find = (r: Row) => r.id ? current.find(p => p.slug === r.id) : current.find(p => p.import_key === slugify(r.name)) ?? current.find(p => p.slug === slugify(r.name)) ?? current.find(p => slugify(title(p)) === slugify(r.name))
   for (const r of rows) { const k = r.name || r.id ? find(r)?.slug ?? slugify(r.id ?? r.name) : `#${r.line}`; groups.set(k, [...groups.get(k) ?? [], r]) }
   const added: Product[] = []
@@ -56,7 +56,7 @@ export function plan(rows: Row[], current: Product[], round: boolean, categories
     if (r.bad) { skip(g, r.bad); continue }
     const old = find(r); if (r.id && !old) { skip(g, 'el identificador no existe en el catálogo'); continue }
     const cat = r.category && (categories?.find(c => [c.slug, slugify(c.name)].includes(slugify(r.category!)))?.slug ?? (categories ? '?' : slugify(r.category)))
-    const patch = Object.fromEntries(Object.entries({ price_retail: keep(r.retail, old?.price_retail), price_wholesale: keep(r.wholesale, old?.price_wholesale), price_advanced: keep(r.advanced, old?.price_advanced), offer_price: keep(r.offer, old?.offer_price), offer_ok: r.offer ? offersOk : undefined, stock: r.stock, ml: r.ml, concentration: r.concentration, gender: r.gender?.toLowerCase(), family: r.family, category: cat }).filter(([, v]) => v !== undefined))
+    const patch = Object.fromEntries(Object.entries({ price_retail: cent(r.retail), price_wholesale: cent(r.wholesale), price_advanced: cent(r.advanced), offer_price: cent(r.offer), offer_ok: r.offer ? offersOk : undefined, stock: r.stock, ml: r.ml, concentration: r.concentration, gender: r.gender?.toLowerCase(), family: r.family, category: cat }).filter(([, v]) => v !== undefined))
     const brand = r.brand ?? brands.find(b => r.name.toLowerCase().startsWith(b.toLowerCase() + ' ')) ?? 'Sin marca'
     const p: Product = old ? { ...old, ...patch } : { ...EMPTY, category: cats?.[0] ?? EMPTY.category, import_key: slugify(r.name).slice(0, 160), brand, name: r.name.toLowerCase().startsWith(brand.toLowerCase() + ' ') ? r.name.slice(brand.length).trim() : r.name, ...patch }
     // Falta confirmar ofertas: se avisa aparte, no como error de cada fila.
@@ -67,13 +67,14 @@ export function plan(rows: Row[], current: Product[], round: boolean, categories
     const change = diff(old, p); if (!change) { same.push(r.line); continue }
     update.push({ line: r.line, p, change, fields: Object.keys(change.set).map(k => ({ k, a: change.was[k as 'ml'], b: change.set[k as 'ml'] })) })
   }
+  if (odd.length) notes.unshift(`${odd.length === 1 ? 'Un precio tiene' : `${odd.length} precios tienen`} fracciones de centavo y se ${odd.length === 1 ? 'lleva' : 'llevan'} al centavo más cercano (${odd[0]}).`)
   return { update, create, issues, notes, omitted: omitted.sort((a, b) => a - b), unchanged: same.length, offers: rows.some(r => r.offer) }
 }
 
 // ───────── Exportar y recuperar ─────────
 /** Una celda que empieza con = + - @ se ejecutaría como fórmula al abrirla en Excel: se neutraliza. */
 const cell = (v: unknown) => { let s = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-export const toCsv = (l: Product[]) => '\uFEFF' + [['Identificador', 'Producto', 'Marca', 'Categoría', 'Precio minorista', 'Precio mayorista', 'Precio desde 6', 'Oferta', 'Stock', 'ML', 'Concentración', 'Género', 'Familia olfativa'], ...l.map(p => [p.slug, title(p), p.brand, p.category, p.price_retail, p.price_wholesale, p.price_advanced, p.offer_price, p.stock, p.ml, p.concentration, p.gender, p.family])].map(r => r.map(cell).join(';')).join('\r\n')
+export const toCsv = (l: Product[]) => '\uFEFF' + [['Identificador', 'Producto', 'Marca', 'Categoría', 'Precio minorista', 'Precio mayorista', 'Precio desde 6', 'Oferta', 'Stock', 'ML', 'Concentración', 'Género', 'Familia olfativa'], ...l.map(p => [p.slug, title(p), p.brand, p.category, ...[p.price_retail, p.price_wholesale, p.price_advanced, p.offer_price].map(priceText), p.stock, p.ml, p.concentration, p.gender, p.family])].map(r => r.map(cell).join(';')).join('\r\n')
 export const toBackup = (l: Product[], date: string) => JSON.stringify({ app: 'muri', tipo: 'productos', version: 1, fecha: date, productos: l.map(p => { const c = creation(p); return { slug: p.slug, import_key: p.import_key, ...c.set } }) }, null, 1)
 /** Cambios necesarios para volver al respaldo. No borra lo creado después, y el stock solo vuelve si se pide. */
 export function fromBackup(text: string, current: Product[], categories: Category[], stock: boolean): Change[] {

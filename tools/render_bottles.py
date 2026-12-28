@@ -176,17 +176,6 @@ def save(name, q=88):
     from PIL import Image
     Image.open(p).convert('RGB').save(os.path.join(OUT, name+'.webp'), quality=q, method=6); os.remove(p); print('ok', name, flush=True)
 
-PRODUCTS = [('cubo','#8d1226',GOLD,None),('torre','#d98f3c','#4a0510',None),('cilindro','#f0a9a0',GOLD,None),('octogono','#b9641c',GOLD,None),
-    ('domo','#e9b7b0','#6d0413',None),('petaca','#5fa3b8','#e9e2da',None),('facetado','#6b2a7a',GOLD,None),('gota','#e8c06a',GOLD,None),
-    ('cubo','#000000',GOLD,'#1b1213'),('torre','#e7f0ea','#d9d4cd',None),('octogono','#000000',GOLD,'#6d0413'),('cilindro','#7a3a16','#1b1213',None)]
-
-def product(i):
-    sh, liq, cap, op = PRODUCTS[i]; reset(800, 960); world('#fff8f2', .62)
-    cyc(mat('fondo', '#fbe6d6', .9), 3.4)
-    bottle(sh, liq, cap, rot=-14, opaque=op)
-    area((-3.2, -2.2, 3.6), (0, 0, .8), 1.6, 120, '#fffaf4', 3); area((3.4, -1.2, 1.8), (0, 0, .8), .5, 45, '#ffffff', 3)
-    H = SHAPES[sh]['h']; cam((0, -7.2, 1.7), (0, 0, (H+.5)*.46), 92); save(f'frasco-{i+1:02d}')
-
 HW, HM = (2400, 1000), (1200, 700)   # banner de escritorio y de celular
 def view(mobile, z, target_z, lens, lens_m, up=1.0, tilt=0):
     """La escena va centrada en celular y a la derecha en escritorio, para dejar lugar al texto."""
@@ -258,7 +247,7 @@ def cat(kind):
     area((-3.6, -3, 4.6), (0, 0, 1), 1.2, 460 if kind == 'arabes' else 230, '#fff8f0', 3); area((4, -1.5, 2.4), (0, 0, 1.2), .6, 130 if kind == 'arabes' else 70, '#fff', 4)
     cam((0, -8.5, 1.8), (0, 0, 1.25), 62); save('cat-'+kind)
 
-J = {f'p{i+1}': (lambda i=i: product(i)) for i in range(len(PRODUCTS))}
+J = {}
 for n, fn in (('hero1', hero1), ('hero2', hero2), ('hero3', hero3)): J[n] = lambda fn=fn: fn(False); J[n+'m'] = lambda fn=fn: fn(True)
 J['arabes'] = lambda: cat('arabes'); J['disenador'] = lambda: cat('disenador')
 os.makedirs(OUT, exist_ok=True)

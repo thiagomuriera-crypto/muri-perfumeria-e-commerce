@@ -1,6 +1,6 @@
 import catalog from '../data/catalogo.json'
 import { CONTENT } from '../data/contenido.ts'
-import { hasAdvanced, totals, unitPrice } from './pricing.ts'
+import { cents, hasAdvanced, totals, unitPrice } from './pricing.ts'
 import { infoErrors } from './checkout.ts'
 import { contentError } from './content.ts'
 import { applyChanges, type Change } from './products.ts'
@@ -15,7 +15,7 @@ export interface Api {
   saveCategories(list: Category[], removed: string[]): Promise<void>
   saveContent<K extends keyof Content>(key: K, value: Content[K]): Promise<void>
   /** Una página del historial, de nuevo a viejo; `total` cuenta todo lo que coincide. */ orders(q: OrderQuery): Promise<{ total: number; rows: Order[] }>; orderStats(): Promise<OrderStats>; /** `from`: el estado que se veía; si otro ya lo cambió, no se pisa. */ setStatus(id: string, from: OrderStatus, s: OrderStatus): Promise<void>
-  upload(f: File): Promise<string>
+  /** `min`: tamaño mínimo que se exige a una foto de producto. */ upload(f: File, min?: number): Promise<string>; /** Borra archivos recién subidos que no se llegaron a usar. */ discard(urls: string[]): Promise<void>
 }
 const env = import.meta.env
 export const IS_DEMO = !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -28,7 +28,7 @@ const checkContent = <K extends keyof Content>(k: K, v: Content[K]) => { const e
 
 // ───────── Modo demostración: todo vive en este navegador ─────────
 function demoApi(): Api {
-  const KEY = 'muri-demo-2'
+  const KEY = 'muri-demo-3'
   type DB = { products: Product[]; categories: Category[]; content: Content; orders: Order[]; keys: Record<string, number> }
   // El número de prueba llega al compilar la vista previa privada (.env.preview.local). No está en el repositorio.
   const start: Content = { ...CONTENT, settings: { ...CONTENT.settings, whatsapp: env.VITE_DEMO_WHATSAPP ?? '' } }
@@ -45,7 +45,7 @@ function demoApi(): Api {
       if (!o) {
         const full = lines.map(l => { const product = db.products.find(p => p.slug === l.slug && p.active && p.price_retail != null); if (!product) throw new Error('PRODUCTO_NO_DISPONIBLE'); return { product, qty: l.qty } })
         const bad = full.filter(l => l.product.stock != null && l.product.stock < l.qty); if (bad.length) throw new Error('SIN_STOCK: ' + bad.map(l => `${title(l.product)} (quedan ${l.product.stock})`).join(', '))
-        const t = totals(full, hasAdvanced(db.products)); if (t.total !== expected) throw new Error('PRECIO_CAMBIO')
+        const t = totals(full, hasAdvanced(db.content.settings.advanced_on, db.products)); if (t.total !== expected) throw new Error('PRECIO_CAMBIO')
         o = { id: crypto.randomUUID(), number: db.orders.length + 1, status: 'pendiente', customer_name: info.name, delivery: info.delivery, place: info.place || null, province: info.province || null, zip: info.zip || null, ship_to: info.ship_to || null, tier: t.tier, units: t.units, retail_total: t.retail, total: t.total, savings: t.savings, created_at: new Date().toISOString(), confirmed_at: null,
           items: full.map(l => ({ slug: l.product.slug, title: title(l.product), qty: l.qty, retail_price: l.product.price_retail!, unit_price: unitPrice(l.product, t.tier)! })) }
         db.orders.push(o); db.keys[key] = o.number; commit()
@@ -60,7 +60,7 @@ function demoApi(): Api {
       const w = norm(q).trim().replace(/\s+/g, ' '), l = db.orders.filter(o => (!status || o.status === status) && (!w || String(o.number) === w || norm(`${o.customer_name} ${o.place ?? ''} ${o.province ?? ''}`).includes(w) || o.items.some(i => norm(i.title).includes(w)))).sort((a, b) => b.number - a.number)
       return clone({ total: l.length, rows: l.filter(o => !before || o.number < before).slice(0, limit) })
     },
-    async orderStats() { const ok = db.orders.filter(o => o.status === 'confirmado'); return { all: db.orders.length, pending: db.orders.filter(o => o.status === 'pendiente').length, confirmed: ok.length, sold: ok.reduce((s, o) => s + o.total, 0) } },
+    async orderStats() { const ok = db.orders.filter(o => o.status === 'confirmado'); return { all: db.orders.length, pending: db.orders.filter(o => o.status === 'pendiente').length, confirmed: ok.length, sold: ok.reduce((s, o) => s + cents(o.total), 0) / 100 } },
     async setStatus(id, from, s) {
       const o = db.orders.find(x => x.id === id); if (!o) throw new Error('PEDIDO_INEXISTENTE'); if (o.status === s) return; if (o.status !== from) throw new Error('PEDIDO_CAMBIO')
       const find = (i: { slug?: string }) => db.products.find(p => p.slug === i.slug)
@@ -71,7 +71,7 @@ function demoApi(): Api {
       } else if (o.status === 'confirmado') o.items.forEach(i => { const p = find(i); if (p?.stock != null) p.stock = Math.min(p.stock + i.qty, 99999) })
       o.events = [...o.events ?? [], { from: o.status, to: s, at: new Date().toISOString() }]; o.status = s; o.confirmed_at = s === 'confirmado' ? new Date().toISOString() : null; commit()
     },
-    async upload(f) { const b = await shrink(f, 900); return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(b) }) }
+    async discard() { }, async upload(f, min) { const b = await shrink(f, 700, min); return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(b) }) }
   }
   return Object.fromEntries(Object.entries(ops).map(([k, f]) => [k, async (...a: unknown[]) => { sync(); return (f as (...a: unknown[]) => unknown)(...a) }])) as unknown as Api
 }
@@ -100,13 +100,14 @@ async function supabaseApi(): Promise<Api> {
     async orders({ status, q, before, limit }) { return ok(await sb.rpc('orders_page', { p_status: status ?? null, p_q: q ?? null, p_before: before ?? null, p_limit: limit ?? 50 })) as { total: number; rows: Order[] } },
     async orderStats() { return ok(await sb.rpc('order_stats')) as OrderStats },
     async setStatus(id, from, s) { ok(await sb.rpc('set_order_status', { p_order: id, p_from: from, p_status: s })) },
-    async upload(f) { const b = await shrink(f), path = `${crypto.randomUUID()}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`; ok(await sb.storage.from('imagenes').upload(path, b, { contentType: b.type, cacheControl: '31536000' })); return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl }
+    async discard(urls) { const l = urls.flatMap(u => u.split('/imagenes/')[1] ?? []); if (l.length) await sb.storage.from('imagenes').remove(l) },
+    async upload(f, min) { const b = await shrink(f, 1400, min), path = `${crypto.randomUUID()}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`; ok(await sb.storage.from('imagenes').upload(path, b, { contentType: b.type, cacheControl: '31536000' })); return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl }
   }
 }
 let inst: Promise<Api> | undefined
 // La condición va escrita acá para que la versión real no incluya la demostración ni su catálogo.
 export const api = () => inst ??= !import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ? Promise.resolve(demoApi()) : supabaseApi()
-export const resetDemo = () => { try { localStorage.removeItem('muri-demo-2') } catch { /* nada */ } inst = undefined }
+export const resetDemo = () => { try { localStorage.removeItem('muri-demo-3') } catch { /* nada */ } inst = undefined }
 
 /** Sesión vencida o sin permiso: el panel ofrece volver a ingresar. */
 export const AUTH = 'Tu sesión venció o no tiene permiso. Volvé a ingresar.'

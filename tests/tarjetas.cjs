@@ -11,7 +11,7 @@ async function cards(b, w) {
   assert.deepEqual(await cut(p), []); assert.ok(await over() <= 0)
   for (let i = 0; i < 3; i++) await p.locator('#del-catalogo .card .btn', { hasText: 'Agregar' }).first().click()
   await p.waitForSelector('.price-note.save'); await p.waitForTimeout(600); assert.deepEqual(await cut(p), []); assert.deepEqual(await heights(p), h, 'la tarjeta no cambia de alto al bajar el precio')
-  const s = await p.evaluate(() => [...document.querySelectorAll('#del-catalogo .card')].map(c => { const n = x => Number((c.querySelector(x).textContent.match(/[\d.]+/) || ['0'])[0].replace(/\./g, '')); return [n('.price .num'), n('.price s'), n('.price-note')] })); assert.ok(s.every(([a, r, d]) => r - a === d && d > 0), 'ahorro exacto')
+  const s = await p.evaluate(() => [...document.querySelectorAll('#del-catalogo .card')].map(c => { const n = x => Math.round(100 * Number((c.querySelector(x).textContent.match(/[\d.]+(,\d\d)?/) || ['0'])[0].replace(/\./g, '').replace(',', '.'))); return [n('.price .num'), n('.price s'), n('.price-note')] })); assert.ok(s.every(([a, r, d]) => r - a === d && d > 0), 'ahorro exacto')
   await p.goto(U + '/catalogo'); await p.waitForSelector('.grid .card'); while (await p.locator('.more-box .btn').count()) await p.locator('.more-box .btn').click(); assert.equal(await p.locator('.grid .card').count(), 73); assert.deepEqual(await cut(p), []); assert.ok(await over() <= 0); assert.deepEqual(p.errs, [])
   ok(`${w}px: categorías, tarjetas y las 73 del catálogo sin cortes; el alto no salta y el ahorro es exacto`)
 }

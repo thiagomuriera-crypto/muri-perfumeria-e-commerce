@@ -11,7 +11,7 @@ Q="psql -h $D -p $P -U postgres -v ON_ERROR_STOP=1 -q"
 $Q <<'S'
 create role anon; create role authenticated; create role authenticator login noinherit; grant anon, authenticated to authenticator; create schema auth; create schema storage; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub')::uuid $$;
-create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects(id uuid, bucket_id text); alter table storage.objects enable row level security;
+create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects(id uuid, bucket_id text, name text); alter table storage.objects enable row level security;
 grant usage on schema public, auth to anon, authenticated;
 S
 $Q -f supabase/migrations/0001_muri.sql; $Q -f supabase/seed.sql >/dev/null
