@@ -17,7 +17,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Auditoría final integral | aprobada en general | `2a2c86e` |
 | Datos reales: precios, disponibilidad, logística, fotos e infraestructura | aprobada con correcciones | `bba8f30` |
 | Versión candidata: centavos, dos escalones, fotos pendientes, entrega sin pie fijo, WhatsApp y puesta en marcha | aprobada para pruebas de integración | `9f61d91` |
-| Prueba (staging): candado, etapa explícita, runbook sobre Supabase local y planillas de lanzamiento | hecha en local; servicios reales bloqueados por cupo y acceso | misma rama y PR 1 |
+| Prueba (staging): candado, etapa explícita, runbook sobre Supabase local y planillas de lanzamiento | hecha en local. El dueño decidió seguir en local por ahora; la nube queda en espera | misma rama y PR 1 |
 
 ## Reglas que no se tocan sin el dueño
 - Precios, escala por total de unidades (1-2 minorista, desde 3 mayorista), márgenes y stock.

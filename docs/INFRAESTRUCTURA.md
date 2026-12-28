@@ -5,7 +5,7 @@
 Cada paso dice qué ejecutar y qué tiene que pasar. Si algo no coincide, se frena ahí.
 
 ## Dónde estamos (28/12/2026)
-**Supabase: bloqueado por cupo.** La cuenta disponible ya usa todo su cupo gratuito en proyectos ajenos a MURI. El límite gratis es de [dos proyectos activos por persona](https://supabase.com/docs/guides/platform/billing-on-supabase), sumando todas las organizaciones que esa persona posee o administra: crear otra organización con la misma cuenta no agrega lugar. No se creó ni se modificó nada. Opciones, a elección de Thiago:
+**Supabase: bloqueado por cupo.** La cuenta disponible ya usa todo su cupo gratuito en proyectos ajenos a MURI. El límite gratis es de [dos proyectos activos por persona](https://supabase.com/docs/guides/platform/billing-on-supabase), sumando todas las organizaciones que esa persona posee o administra: crear otra organización con la misma cuenta no agrega lugar. No se creó ni se modificó nada. **Decisión de Thiago (28/12/2026): opción D, seguir en local.** Las demás quedan para cuando quiera el sitio en la nube:
 
 | Opción | Costo | Qué implica |
 |---|---|---|
