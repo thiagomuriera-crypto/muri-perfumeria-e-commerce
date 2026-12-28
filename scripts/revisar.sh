@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Revisión completa antes de publicar, sin cuentas ni servicios reales. Compila, levanta la web local y corre todas las pruebas.
-# Uso: npm run revisar     Opcionales: EXCEL=/ruta/planilla.xlsx  POSTGREST=/ruta/postgrest  AXE=/ruta/axe.min.js   (lo que falte se informa como NO PROBADO)
+# Uso: npm run revisar     Opcionales: EXCEL=/ruta/planilla.xlsx  POSTGREST=/ruta/postgrest  AXE=/ruta/axe.min.js  SUPABASE=/ruta/al/cli   (lo que falte se informa como NO PROBADO)
 set -uo pipefail
 cd "$(dirname "$0")/.."; L=$(mktemp -d); T0=$SECONDS; bad=0; skip=0
 npm run build >"$L/build" 2>&1 || { tail -20 "$L/build"; echo "FALLA la compilación"; exit 1; }
@@ -21,5 +21,6 @@ grupo "anchos=node tests/auditoria.cjs anchos" "enlaces=node tests/auditoria.cjs
 [ -n "${AXE:-}" ] && grupo "axe=node tests/auditoria.cjs axe" || falta "accesibilidad automática" "falta AXE"
 grupo "peso=node tests/auditoria.cjs peso"
 [ -n "${POSTGREST:-}" ] && grupo "integracion=bash tests/integracion.sh" || falta "tienda y panel contra una base local" "falta POSTGREST"
+[ -n "${SUPABASE:-}" ] && grupo "supabase=bash tests/supabase.sh" || falta "runbook sobre Supabase local" "falta SUPABASE (ver tests/supabase.sh)"
 [ -f .env.preview.local ] && grupo "$(B whatsapp)" || falta "destino de WhatsApp de la vista privada" "falta .env.preview.local"
 echo; echo "$bad con fallas, $skip sin probar, $((SECONDS-T0)) s. Esto no prueba Supabase, Netlify, teléfonos ni WhatsApp reales: ver docs/INFRAESTRUCTURA.md."; [ $bad = 0 ]

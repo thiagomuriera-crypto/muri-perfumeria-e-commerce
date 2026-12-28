@@ -2,10 +2,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 const env = process.env, url = env.VITE_SUPABASE_URL, key = env.VITE_SUPABASE_PUBLISHABLE_KEY, live = !!(url && key), site = (env.SITE_URL ?? env.URL ?? '').replace(/\/$/, '')
 // Nada se ofrece a los buscadores salvo que producción lo pida expresamente. Así, un sitio de prueba no se indexa por olvido.
-const out = env.MURI_OUT ?? 'dist', index = live && env.MURI_INDEX === '1'
+const out = env.MURI_OUT ?? 'dist', stage = live ? env.VITE_MURI_ETAPA : 'demostracion', index = live && env.MURI_INDEX === '1'
+if (index && stage !== 'produccion') throw new Error('MURI_INDEX=1 solo va con VITE_MURI_ETAPA=produccion: un sitio de prueba nunca se ofrece a los buscadores.')
 const list = live ? await fetch(`${url}/rest/v1/products?select=*&active=eq.true&limit=1000`, { headers: { apikey: key } }).then(r => { if (!r.ok) throw new Error('Supabase respondió ' + r.status); return r.json() }) : JSON.parse(await readFile('src/data/catalogo.json', 'utf8'))
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), abs = u => /^https?:/.test(u) ? u : `${site}/${u}`
-const base = (await readFile(`${out}/index.html`, 'utf8')).replaceAll('"./', '"/').replace(/<meta name="claude:search"[^>]*>\n?/, '').replace('</head>', index ? '</head>' : '<meta name="robots" content="noindex">\n</head>')
+const base = (await readFile(`${out}/index.html`, 'utf8')).replaceAll('"./', '"/').replace(/<meta name="claude:search"[^>]*>\n?/, '').replace('</head>', `<meta name="muri-etapa" content="${esc(stage)}">\n${index ? '' : '<meta name="robots" content="noindex">\n'}</head>`)
 const page = (path, t, d, extra = '') => { const html = base.replace(/<title>.*?<\/title>/, () => `<title>${esc(t)}</title>`).replace(/(name="description" content=")[^"]*/, (_, a) => a + esc(d)).replace(/(og:title" content=")[^"]*/, (_, a) => a + esc(t)).replace(/(og:description" content=")[^"]*/, (_, a) => a + esc(d)).replace('</head>', () => `${site ? `<link rel="canonical" href="${esc(site + path)}">\n<meta property="og:url" content="${esc(site + path)}">\n` : ''}${extra}</head>`); return mkdir(`${out}${path}`, { recursive: true }).then(() => writeFile(`${out}${path}/index.html`, html)) }
 await page('', 'MURI Perfumería', 'Perfumes árabes y de diseñador originales. Precio mayorista desde 3 unidades combinando los que quieras. Envíos nacionales a cotizar.', site ? `<meta property="og:image" content="${esc(site)}/img/hero-1.webp">\n` : '')
 await page('/catalogo', 'Catálogo de perfumes | MURI Perfumería', 'Perfumes árabes y de diseñador originales, con precio mayorista desde 3 unidades combinadas.')

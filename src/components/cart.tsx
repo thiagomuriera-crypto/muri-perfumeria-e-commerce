@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { IS_DEMO, api, errorText } from '../lib/api.ts'
+import { IS_DEMO, IS_TEST, api, errorText } from '../lib/api.ts'
 import { DELIVERY, PROVINCES, cleanInfo, infoErrors, orderMessage, type InfoErrors } from '../lib/checkout.ts'
 import { tierName, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
@@ -30,9 +30,9 @@ export function Cart() {
     const errs = infoErrors(info), first = (['name', 'delivery', 'province', 'place', 'zip'] as const).find(k => errs[k]); setBad(errs)
     if (first) return document.getElementById(first === 'delivery' ? 'c-retiro' : 'c-' + first)?.focus()
     setBusy(true); setError('')
-    const tab = IS_DEMO ? null : window.open('', '_blank'), who = cleanInfo(info)
+    const tab = IS_TEST ? null : window.open('', '_blank'), who = cleanInfo(info)
     try {
-      const o = await (await api()).createOrder(lines.map(l => ({ slug: l.product.slug, qty: l.qty })), key.current, sum.total, who), msg = orderMessage(o, who, IS_DEMO)
+      const o = await (await api()).createOrder(lines.map(l => ({ slug: l.product.slug, qty: l.qty })), key.current, sum.total, who), msg = orderMessage(o, who, IS_TEST)
       if (tab) { tab.opener = null; tab.location.href = waLink(content.settings.whatsapp, msg) }
       clear(); setDone({ o, msg })
     } catch (x) { tab?.close(); const t = errorText(x); await refresh(); setError(t) } finally { setBusy(false) }
@@ -40,12 +40,12 @@ export function Cart() {
   const empty = () => { setAsk(false); clear(); setTimeout(() => head.current?.focus()) }
   const off = !wa.on ? 'WhatsApp no disponible por ahora' : ''
   return <><dialog className="drawer right" {...d} aria-labelledby="cart-title"><div className={pay ? 'drawer-in cart pay' : 'drawer-in cart'} ref={box}>
-    <div className="drawer-head">{pay && <button className="ico back" onClick={() => setStep(1)} aria-label="Volver a los perfumes"><Icon n="left" /></button>}<h2 id="cart-title" tabIndex={-1} ref={head}>{done ? IS_DEMO ? 'Pedido de prueba' : 'Falta enviarlo' : step === 2 && n ? 'Entrega' : 'Tu pedido'}{!done && n > 0 && <small>{plural(sum.units)}</small>}</h2><button className="ico" onClick={close} aria-label="Cerrar carrito"><Icon n="close" /></button></div>
+    <div className="drawer-head">{pay && <button className="ico back" onClick={() => setStep(1)} aria-label="Volver a los perfumes"><Icon n="left" /></button>}<h2 id="cart-title" tabIndex={-1} ref={head}>{done ? IS_TEST ? 'Pedido de prueba' : 'Falta enviarlo' : step === 2 && n ? 'Entrega' : 'Tu pedido'}{!done && n > 0 && <small>{plural(sum.units)}</small>}</h2><button className="ico" onClick={close} aria-label="Cerrar carrito"><Icon n="close" /></button></div>
     {!done && notices.length > 0 && <div className="cart-news" role="status"><div><b>Actualizamos tu pedido</b><ul>{notices.map(t => <li key={t}>{t}</li>)}</ul></div><button className="ico" onClick={dismiss} aria-label="Cerrar aviso"><Icon n="close" /></button></div>}
-    {done ? <div className="done"><Star />{IS_DEMO
-        ? <><h3>Así quedaría el mensaje</h3><p><b>Es una versión de prueba: no se envió nada a MURI ni a WhatsApp.</b> El pedido solo se guardó en el panel de prueba de este navegador.</p><Dest text={done.msg} /></>
+    {done ? <div className="done"><Star />{IS_TEST
+        ? <><h3>Así quedaría el mensaje</h3><p><b>Es una versión de prueba: no se envió nada a MURI ni a WhatsApp.</b> El pedido solo se guardó en el panel de prueba{IS_DEMO && ' de este navegador'}.</p><Dest text={done.msg} /></>
         : <><h3>Pedido N.º {done.o.number} listo para enviar</h3><p>Mandanos este mensaje por WhatsApp. Todavía no es una compra: se confirma cuando verificamos la disponibilidad y coordinamos el pago y la entrega.</p></>}
-      <pre tabIndex={0} aria-label="Mensaje del pedido">{done.msg}</pre>{!IS_DEMO && <a className="btn wide" {...wa.to(done.msg)}><WaIcon />Abrir WhatsApp</a>}
+      <pre tabIndex={0} aria-label="Mensaje del pedido">{done.msg}</pre>{!IS_TEST && <a className="btn wide" {...wa.to(done.msg)}><WaIcon />Abrir WhatsApp</a>}
       <button className="btn ghost wide" onClick={() => navigator.clipboard.writeText(done.msg).then(() => toast('Mensaje copiado.'), () => toast('No se pudo copiar. Seleccioná el texto a mano.'))}>Copiar mensaje</button>
       <button className="link" onClick={() => { setDone(null); close() }}>Volver a la tienda</button></div>
     : !n ? <div className="empty"><TierArc units={0} /><p>Tu carrito está vacío.</p><Link className="btn" to="/catalogo" onClick={close}>Explorar catálogo</Link></div>
@@ -66,8 +66,8 @@ export function Cart() {
       <div className="cart-foot"><dl>{sum.savings > 0 && <><div><dt>Subtotal a precio minorista</dt><dd><s><Price v={sum.retail} /></s></dd></div><div className="save"><dt>Estás ahorrando</dt><dd><Money v={sum.savings} /></dd></div></>}<div className="total"><dt>Total <small>{tierName(sum.tier).toLowerCase()}</small></dt><dd><Money v={sum.total} /></dd></div></dl>
         {error && <p className="error" role="alert">{error}</p>}
         {step === 1 ? <button key="seguir" type="button" className="btn wide" onClick={() => setStep(2)} disabled={!wa.on}>{off || 'Elegir entrega'}</button>
-          : <button key="fin" className="btn wide" form="checkout" disabled={busy || !wa.on}>{!IS_DEMO && <WaIcon />}{off || (busy ? 'Verificando…' : IS_DEMO ? 'Ver el mensaje de prueba' : 'Finalizar pedido por WhatsApp')}</button>}
-        <p className="hint">Envío no incluido. Sujeto a disponibilidad.{IS_DEMO && step === 2 && <b> Versión de prueba: no se envía ningún pedido.</b>}</p></div></>}
+          : <button key="fin" className="btn wide" form="checkout" disabled={busy || !wa.on}>{!IS_TEST && <WaIcon />}{off || (busy ? 'Verificando…' : IS_TEST ? 'Ver el mensaje de prueba' : 'Finalizar pedido por WhatsApp')}</button>}
+        <p className="hint">Envío no incluido. Sujeto a disponibilidad.{IS_TEST && step === 2 && <b> Versión de prueba: no se envía ningún pedido.</b>}</p></div></>}
   </div></dialog>
   <dialog className="confirm" {...sure} role="alertdialog" aria-labelledby="sure-title" aria-describedby="sure-text"><h2 id="sure-title">¿Vaciar el pedido?</h2><p id="sure-text">Vas a quitar {plural(sum.units)} del carrito. No se puede deshacer.</p><div className="row"><button className="btn ghost" autoFocus onClick={() => setAsk(false)}>Conservar</button><button className="btn" onClick={empty}>Vaciar</button></div></dialog></>
 }

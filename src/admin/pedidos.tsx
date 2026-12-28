@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IS_DEMO, api, errorText } from '../lib/api.ts'
+import { IS_TEST, api, errorText } from '../lib/api.ts'
 import { placeText } from '../lib/checkout.ts'
 import { tierName } from '../lib/pricing.ts'
 import type { Order, OrderStats, OrderStatus, Product } from '../lib/types.ts'
@@ -21,7 +21,7 @@ export function Orders({ stats, tick, products, run, busy, fix }: { stats: Order
   const set = (o: Order, s: OrderStatus) => run(async () => (await api()).setStatus(o.id, o.status, s), s === 'confirmado' ? 'Venta confirmada. El stock se descontó una vez.' : `Pedido ${s}.${o.status === 'confirmado' ? unknown(o).length ? ' Lo que está a confirmar no se sumó al stock.' : ' El stock volvió al catálogo.' : ''}`)
   // Un segundo toque seguido no cae sobre el botón que apareció en el mismo lugar.
   const last = useRef(0), go = (o: Order, s: OrderStatus) => { if (Date.now() - last.current < 700) return; last.current = Date.now(); if (o.status === 'confirmado') setAsk({ o, s }); else set(o, s) }
-  return <><h1>{IS_DEMO ? 'Pedidos de prueba' : 'Pedidos'}</h1><dl className="stats"><div><dt>Pendientes</dt><dd>{stats.pending}</dd></div><div><dt>Ventas confirmadas</dt><dd>{stats.confirmed}</dd></div><div><dt>Total confirmado</dt><dd>{money(stats.sold)}</dd></div><div><dt>Perfumes sin stock cargado</dt><dd>{products.filter(p => p.stock == null).length}</dd></div></dl>
+  return <><h1>{IS_TEST ? 'Pedidos de prueba' : 'Pedidos'}</h1><dl className="stats"><div><dt>Pendientes</dt><dd>{stats.pending}</dd></div><div><dt>Ventas confirmadas</dt><dd>{stats.confirmed}</dd></div><div><dt>Total confirmado</dt><dd>{money(stats.sold)}</dd></div><div><dt>Perfumes sin stock cargado</dt><dd>{products.filter(p => p.stock == null).length}</dd></div></dl>
     {stats.all > 0 && <><div className="adm-bar"><input type="search" aria-label="Buscar pedido" placeholder="Número, nombre o perfume" maxLength={80} value={q} onChange={e => setQ(e.target.value)} /><div className="chips">{(['', ...ST] as const).map(s => <button key={s} className={'chip ' + (f === s ? 'on' : '')} aria-pressed={f === s} onClick={() => setF(s)}>{s ? cap(s) : 'Todos'}</button>)}</div></div>
       {res && <p className="hint adm-note" role="status">Mostrando {res.rows.length} de {res.total} {res.total === 1 ? 'pedido' : 'pedidos'}{(f || find) && `. En total hay ${stats.all}`}.</p>}</>}
     {err && <div className="error adm-err" role="alert"><span>{err}</span><button className="link" onClick={() => setRetry(n => n + 1)}>Reintentar</button></div>}

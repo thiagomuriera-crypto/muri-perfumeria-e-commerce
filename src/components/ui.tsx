@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import logo from '../logo-paths.json'
-import { IS_DEMO } from '../lib/api.ts'
+import { IS_DEMO, IS_TEST } from '../lib/api.ts'
 import { nextStep, tierFor, tiers, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import { realPhoto } from '../lib/products.ts'
@@ -37,10 +37,10 @@ export function WaButton({ text, children, className = 'btn' }: { text: string; 
   const wa = useWa()
   return wa.on ? <a className={className} {...wa.to(text)}><WaIcon />{children}</a> : null
 }
-/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración nunca se abre: se muestran el destino y el mensaje. */
+/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración y en el sitio de prueba nunca se abre: se muestran el destino y el mensaje. */
 export function useWa() {
   const { content, setDraft } = useStore(), ok = waOk(content.settings.whatsapp)
-  return { ok, on: ok || IS_DEMO, to: (text: string): React.AnchorHTMLAttributes<HTMLAnchorElement> => IS_DEMO ? { href: '#whatsapp', role: 'button', onClick: e => { e.preventDefault(); setDraft(text) } } : { href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer' } }
+  return { ok, on: ok || IS_DEMO, to: (text: string): React.AnchorHTMLAttributes<HTMLAnchorElement> => IS_TEST ? { href: '#whatsapp', role: 'button', onClick: e => { e.preventDefault(); setDraft(text) } } : { href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer' } }
 }
 /** Demostración: adónde iría el mensaje. El número va tapado hasta que se pide verlo, así una captura no lo publica. */
 export function Dest({ text }: { text: string }) {

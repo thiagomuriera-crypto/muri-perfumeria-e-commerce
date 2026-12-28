@@ -23,6 +23,8 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `node tests/produccion.cjs` | compila aparte el modo real con una base simulada: nada pendiente, vacío ni sin destinatario a la vista (no necesita servidor ni cuentas) |
 | `npm run revisar` | **todo junto**: compila y corre todas las pruebas; dice qué no pudo probar |
 | `npm run verificar:sitio -- URL` | control de un sitio ya publicado, desde afuera y sin tocar datos |
+| `bash tests/supabase.sh` | runbook sobre un Supabase local completo (necesita Docker) |
+| `node tools/plantillas.mjs` | rehace las planillas de `docs/lanzamiento` |
 | `bash scripts/respaldo.sh` | respaldo y recuperación de la base (los datos van fuera del repositorio) |
 | `npm run build` | versión para Netlify, con una página HTML por perfume |
 | `npm run build:preview` | vista previa autocontenida |

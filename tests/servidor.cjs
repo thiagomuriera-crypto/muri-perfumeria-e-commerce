@@ -8,11 +8,13 @@ function rules(toml) {
   return { redirects, headers }
 }
 const match = (rule, p) => rule.endsWith('/*') ? p.startsWith(rule.slice(0, -1)) || p === rule.slice(0, -2) : p === rule || p === rule + '/'
-function serve(dir, port = 0, map) {
+/** `gate`: función de Netlify que corre antes de cada respuesta (netlify/edge-functions). */
+function serve(dir, port = 0, map, gate) {
   const root = path.resolve(dir), { redirects, headers } = rules(fs.readFileSync(path.join(__dirname, '../netlify.toml'), 'utf8')), extra = path.join(root, '_headers')
   if (fs.existsSync(extra)) { let h; for (const l of fs.readFileSync(extra, 'utf8').split('\n')) if (/^\//.test(l)) headers.push(h = { for: l.trim(), values: {} }); else if (h && l.includes(':')) h.values[l.slice(0, l.indexOf(':')).trim()] = l.slice(l.indexOf(':') + 1).trim() }
   const file = p => { const f = path.join(root, p); return !f.startsWith(root) || /\/_(headers|redirects)$/.test(f) ? null : [f, path.join(f, 'index.html'), f + '.html'].find(x => fs.existsSync(x) && fs.statSync(x).isFile()) }
-  const s = http.createServer((q, r) => {
+  const s = http.createServer(async (q, r) => {
+    if (gate) { const x = await gate(new Request('http://x' + q.url, { headers: q.headers })); if (x) { r.writeHead(x.status, Object.fromEntries(x.headers)); return r.end(await x.text()) } }
     let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname) } catch { r.writeHead(400); return r.end() } let status = 200, f = file(p)
     if (!f) { const m = redirects.find(x => match(x.from, p)); if (m) { status = m.status; f = file(m.to) } else { status = 404; f = file('/404.html') ?? file('/index.html') } }
     const h = { 'Content-Type': T[f.split('.').pop()] ?? 'application/octet-stream' }; for (const x of headers) if (match(x.for, p)) Object.assign(h, x.values); delete h['Strict-Transport-Security'] // acá no hay https

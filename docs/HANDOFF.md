@@ -16,7 +16,8 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Panel, persistencia y seguridad | aprobada (correcciones en la auditoría) | `8bc5eb8` |
 | Auditoría final integral | aprobada en general | `2a2c86e` |
 | Datos reales: precios, disponibilidad, logística, fotos e infraestructura | aprobada con correcciones | `bba8f30` |
-| Versión candidata: centavos, dos escalones, fotos pendientes, entrega sin pie fijo, WhatsApp y puesta en marcha | hecha, en revisión | misma rama y PR 1 |
+| Versión candidata: centavos, dos escalones, fotos pendientes, entrega sin pie fijo, WhatsApp y puesta en marcha | aprobada para pruebas de integración | `9f61d91` |
+| Prueba (staging): candado, etapa explícita, runbook sobre Supabase local y planillas de lanzamiento | hecha en local; servicios reales bloqueados por cupo y acceso | misma rama y PR 1 |
 
 ## Reglas que no se tocan sin el dueño
 - Precios, escala por total de unidades (1-2 minorista, desde 3 mayorista), márgenes y stock.
@@ -29,6 +30,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Dos escalones:** 1 o 2 minorista; desde 3, mayorista para todo el pedido, también en 6, 11, 12 o más. Es la planilla del dueño, no una escala nueva. El código conserva un tercer escalón desde 6, **apagado**: aparece solo si se activa en Contenido y además hay precios cargados. La base exige lo mismo.
 - **Centavos:** los precios son los de la planilla, exactos. Se guardan como decimal exacto y se suman en centavos enteros, en la web y en la base. 17 mayoristas del catálogo traen medio centavo (por ejemplo, 45.740,625): eso no se puede cobrar y va al centavo más cercano, hacia arriba.
 - **Fotos:** sin foto autorizada se ve "Foto pendiente".
+- **Etapas:** `VITE_MURI_ETAPA` es obligatoria con base real. En `prueba`, WhatsApp nunca se abre, la tienda y el panel avisan que es una prueba y un candado pide clave. Solo `produccion` habilita el envío.
 - **Modo real:** lo que no tiene datos no aparece. Sin un WhatsApp válido no hay botones de WhatsApp, no se muestra el asesoramiento y no se puede enviar el pedido.
 - Mercado Libre muestra ventas y reputación solo si hay enlace y se marcó que fueron revisadas. Un testimonio no se guarda sin confirmar el permiso.
 - El mapa usa solo la localidad. Si Google no responde, quedan la zona escrita y el enlace.
@@ -78,6 +80,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Falsificación de solicitudes (CSRF) | La sesión viaja en un encabezado, no en cookies |
 | Abuso de pedidos | 8 por origen cada 10 minutos y 30 por minuto en total. Del origen se guarda una huella, que se borra con el siguiente pedido posterior a esos 10 minutos |
 | Claves | La clave secreta no se usa. La compilación se corta si detecta una |
+| Que se vea el sitio de prueba | Candado antes de cada respuesta; sin clave configurada queda cerrado. `MURI_INDEX` no se acepta en prueba |
 | Publicar la demostración por error | En Netlify, sin la configuración real completa, la compilación falla |
 
 Son verificaciones en local, con Postgres descartable y respuestas simuladas. **No equivalen a haber probado producción.**
@@ -104,6 +107,7 @@ Todo junto: `npm run revisar`. De a una, con `npm run build` y `node tests/servi
 | `node tests/catalogo.cjs` | buscador, filtros, orden, stock, fichas y siete anchos |
 | `node tests/carrito.cjs` | escalones, cantidades, vaciado, cambios de stock y precio, pedido de prueba, superposiciones en siete anchos |
 | `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos |
+| `bash tests/supabase.sh` | runbook completo sobre un Supabase local oficial: ingreso, permisos, depósito de fotos, candado, pedido, stock, respaldo y recuperación (necesita Docker) |
 | `node tests/rutas.cjs` | rutas, 404, encabezados, política de contenido e indexación con las reglas de Netlify |
 | `node tests/whatsapp.cjs` | destino y dirección final de la vista privada, sin mostrar el número; que no esté en la versión pública ni en el historial |
 | `node tests/recorrido.cjs [planilla.xlsx]` | compra completa y panel |

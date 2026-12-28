@@ -19,6 +19,9 @@ export interface Api {
 }
 const env = import.meta.env
 export const IS_DEMO = !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_KEY
+/** Sitio de prueba con base propia. Cualquier valor que no sea "produccion" cuenta como prueba: ante la duda, no se abre WhatsApp. */
+export const IS_STAGING = !IS_DEMO && env.VITE_MURI_ETAPA !== 'produccion'
+export const IS_TEST = IS_DEMO || IS_STAGING
 export const IS_PREVIEW = env.MODE === 'preview'
 const CATS: Category[] = [{ slug: 'arabes', name: 'Perfumes árabes', position: 1 }, { slug: 'disenador', name: 'Perfumes de diseñador', position: 2 }]
 const clone = <T,>(x: T): T => structuredClone(x)

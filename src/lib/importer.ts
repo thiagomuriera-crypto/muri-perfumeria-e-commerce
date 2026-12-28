@@ -75,6 +75,10 @@ export function plan(rows: Row[], current: Product[], categories?: Category[], o
 /** Una celda que empieza con = + - @ se ejecutaría como fórmula al abrirla en Excel: se neutraliza. */
 const cell = (v: unknown) => { let s = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 export const toCsv = (l: Product[]) => '\uFEFF' + [['Identificador', 'Producto', 'Marca', 'Categoría', 'Precio minorista', 'Precio mayorista', 'Precio desde 6', 'Oferta', 'Stock', 'ML', 'Concentración', 'Género', 'Familia olfativa'], ...l.map(p => [p.slug, title(p), p.brand, p.category, ...[p.price_retail, p.price_wholesale, p.price_advanced, p.offer_price].map(priceText), p.stock, p.ml, p.concentration, p.gender, p.family])].map(r => r.map(cell).join(';')).join('\r\n')
+/** Planillas para completar: tienen solo lo necesario para que el importador reconozca cada perfume. Vacías no cambian nada. */
+const sheet = (l: Product[], heads: string[]) => '\uFEFF' + [['Identificador', 'Producto', ...heads], ...l.map(p => [p.slug, title(p), ...heads.map(() => '')])].map(r => r.map(cell).join(';')).join('\r\n')
+export const stockSheet = (l: Product[]) => sheet(l, ['Stock'])
+export const priceSheet = (l: Product[]) => sheet(l.filter(p => p.price_retail == null), ['Precio minorista', 'Precio mayorista'])
 export const toBackup = (l: Product[], date: string) => JSON.stringify({ app: 'muri', tipo: 'productos', version: 1, fecha: date, productos: l.map(p => { const c = creation(p); return { slug: p.slug, import_key: p.import_key, ...c.set } }) }, null, 1)
 /** Cambios necesarios para volver al respaldo. No borra lo creado después, y el stock solo vuelve si se pide. */
 export function fromBackup(text: string, current: Product[], categories: Category[], stock: boolean): Change[] {

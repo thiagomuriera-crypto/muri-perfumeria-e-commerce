@@ -4,11 +4,25 @@
 
 Cada paso dice qué ejecutar y qué tiene que pasar. Si algo no coincide, se frena ahí.
 
+## Dónde estamos (28/12/2026)
+**Supabase: bloqueado por cupo.** La cuenta disponible ya usa todo su cupo gratuito en proyectos ajenos a MURI. El límite gratis es de [dos proyectos activos por persona](https://supabase.com/docs/guides/platform/billing-on-supabase), sumando todas las organizaciones que esa persona posee o administra: crear otra organización con la misma cuenta no agrega lugar. No se creó ni se modificó nada. Opciones, a elección de Thiago:
+
+| Opción | Costo | Qué implica |
+|---|---|---|
+| A. Pausar él mismo un proyecto que no use | $0 | Los pausados no cuentan. El que se pausa deja de funcionar hasta reactivarlo |
+| B. Que otra persona de MURI sea dueña de la cuenta | $0 | Consultar antes con Supabase si corresponde en este caso |
+| C. Plan pago en una organización de MURI | [desde USD 25 por mes](https://supabase.com/docs/guides/platform/billing-faq) | No autorizado hoy |
+| D. Seguir con Supabase local | $0 | Ya funciona (parte A). No sirve para mostrar el sitio a otros |
+
+Producción va a necesitar otro lugar además del de prueba: conviene decidir los dos juntos.
+
+**Netlify: sin conexión.** Para armar el sitio de prueba no hace falta dar acceso a la cuenta: lo crea Thiago con la parte C. El plan gratis [no cobra y trae 300 créditos por mes](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/); cada publicación usa 15 y, si se acaban, el sitio se pausa.
+
 ## Qué tiene que autorizar Thiago
 | # | Decisión | Para qué | Hace falta para |
 |---|---|---|---|
 | 1 | Con qué cuentas (correo y titular) se crean Supabase y Netlify | que queden a su nombre y separadas de ONN POINT | prueba |
-| 2 | Crear el proyecto de Supabase de prueba, con el plan y el costo vigentes ese día | base, ingreso y fotos | prueba |
+| 2 | Cómo conseguir lugar para el proyecto de Supabase de prueba (ver "Dónde estamos") | base, ingreso y fotos | prueba |
 | 3 | Crear el sitio de Netlify de prueba y darle acceso a este único repositorio | publicar la prueba | prueba |
 | 4 | Fusionar el PR 1 a `main`, o publicar la prueba desde la rama | elegir de dónde se compila | prueba |
 | 5 | Cargar el WhatsApp comercial en el panel de prueba | recibir pedidos de prueba | prueba |
@@ -33,31 +47,48 @@ Compila, levanta la web local y corre todas las pruebas. Tiene que terminar con 
 EXCEL=/ruta/planilla.xlsx POSTGREST=/ruta/postgrest AXE=/ruta/axe.min.js npm run revisar
 ```
 
+Contra un Supabase local completo (Postgres 17, ingreso, permisos y depósito de fotos oficiales). Usa Docker, no necesita cuentas y recorre las partes B, D y F:
+```bash
+SUPABASE=/ruta/al/cli/supabase bash tests/supabase.sh
+```
+
 ## B. Supabase de prueba
-- [ ] Proyecto **nuevo**. Antes de ejecutar nada, leer el nombre del proyecto en pantalla.
+- [ ] Desde la cuenta elegida, crear en [supabase.com/dashboard/new](https://supabase.com/dashboard/new) una organización `MURI`, separada de cualquier otra, en plan Free. Si pide tarjeta o muestra un costo, frenar.
+- [ ] Proyecto **nuevo**, de nombre `muri-staging`, en São Paulo (`sa-east-1`). Antes de ejecutar nada, leer el nombre del proyecto en pantalla.
 - [ ] Editor SQL: ejecutar `supabase/migrations/0001_muri.sql` y después `supabase/seed.sql`. Es la única migración y no depende de otro proyecto. Si falla, no sigue: borrar el proyecto y empezar de nuevo.
-- [ ] Authentication: desactivar el registro público. Crear el usuario del dueño con contraseña propia y confirmar el correo. Activar doble factor si el plan lo permite.
+- [ ] Authentication: desactivar el registro público y el ingreso anónimo, y exigir 12 caracteres o más, como en `supabase/config.jsonc`. Crear el usuario del dueño con contraseña propia y confirmar el correo. Activar doble factor si el plan lo permite.
 - [ ] Editor SQL: pegar `supabase/primer_admin.sql`, escribir el correo **en el editor** y ejecutar. Se niega si no existe el usuario, si no está confirmado o si ya hay un administrador.
 - [ ] Editor SQL: ejecutar `supabase/verificar.sql`. Las 16 filas tienen que decir `ok`: seguridad por fila, permisos, un administrador, 73 perfumes, stock sin inventar, depósito de fotos.
 - [ ] Revisar los avisos de seguridad del propio Supabase.
 
 ## C. Netlify de prueba
-- [ ] Sitio nuevo conectado a este repositorio. `netlify.toml` ya trae el comando, las rutas y los encabezados.
-- [ ] Cargar solo estas variables:
+El sitio de prueba tiene un candado propio (`netlify/edge-functions/candado.js`): corre antes de cada página, archivo e imagen y pide usuario y clave. Si falta la clave o la etapa, responde "cerrado". `noindex` va además, no en su lugar.
+
+- [ ] En [app.netlify.com](https://app.netlify.com), equipo propio de MURI, en plan Free. Si pide tarjeta, frenar.
+- [ ] Al instalar la aplicación de Netlify en GitHub, elegir **Only select repositories** y marcar solo `muri-perfumeria-e-commerce`.
+- [ ] Sitio nuevo, de nombre inequívoco (por ejemplo, `muri-staging`), con la rama de producción del sitio en `claude/catalogo-y-fichas`. No hace falta fusionar a `main`.
+- [ ] **Antes de la primera publicación**, cargar estas variables. Sin ellas no compila:
 
 | Dato | Dónde va | ¿Secreto? |
 |---|---|---|
 | `VITE_SUPABASE_URL` | variables de Netlify | no |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | variables de Netlify | no: la protección son los permisos de la base |
+| `VITE_MURI_ETAPA` | variables de Netlify: `prueba` (en el sitio de producción, `produccion`) | no |
+| `MURI_CLAVE_PRUEBA` | variables de Netlify, marcada como secreta. 16 caracteres o más, distinta de cualquier otra. Usuario: `muri` | **sí** |
 | `SITE_URL` | variables de Netlify, solo con dominio propio | no |
 | `MURI_INDEX` | **no cargar en la prueba** | no |
 | `sb_secret_…` o `service_role` | en ningún lado: el proyecto no la usa y la compilación se corta si aparece | **sí** |
 | Conexión a la base (`MURI_DB_URL`) | solo en la computadora de quien hace el respaldo | **sí** |
 | WhatsApp del negocio | panel, Contenido, Contacto | no va en el código; en la web publicada es visible |
 
-Si falta alguna de las dos primeras, no compila: nunca se publica la demostración por error. Sin `MURI_INDEX=1`, todas las páginas salen con `noindex`.
+Si falta alguna de las tres primeras, no compila: nunca se publica la demostración por error. Sin `MURI_INDEX=1`, todas las páginas salen con `noindex`.
 
-- [ ] Control desde afuera, sin permisos y sin tocar datos:
+- [ ] Opcional: Netlify también ofrece [proyectos privados](https://docs.netlify.com/manage/security/secure-access-to-sites/project-visibility/). En Free los ve solo el dueño del equipo, así que con esa opción nadie más puede revisar, ni el control de abajo entrar.
+- [ ] Abrir el sitio en una ventana privada: tiene que pedir la clave antes de mostrar nada.
+- [ ] Control desde afuera, sin permisos y sin tocar datos. La clave se escribe sin que quede en pantalla:
+```bash
+read -rs MURI_CLAVE_PRUEBA && export MURI_CLAVE_PRUEBA
+```
 ```bash
 npm run verificar:sitio -- https://EL-SITIO-DE-PRUEBA.netlify.app
 ```
@@ -66,7 +97,8 @@ Tiene que terminar en `Todo en orden desde afuera`. Revisa rutas, 404, encabezad
 ## D. Prueba a mano en el sitio de prueba
 - [ ] `/admin` pide ingreso. Una cuenta sin permiso no entra.
 - [ ] Sin WhatsApp cargado, el carrito no deja pedir. Cargarlo (54 9, área y número) y comprobar que sí.
-- [ ] Un pedido con cada modalidad abre WhatsApp con el destinatario y el texto correctos. **Este paso sí abre WhatsApp: hacerlo con aviso al dueño.**
+- [ ] Usar solo datos inventados y un número ficticio: `5491100000000`.
+- [ ] Un pedido con cada modalidad queda en el panel y muestra el mensaje. **En la etapa de prueba WhatsApp nunca se abre.** El envío real se prueba recién en producción, con el dueño.
 - [ ] Pedidos de 2, 3 y 6 unidades: el total del mensaje es igual al del panel, con centavos.
 - [ ] Con stock "a confirmar" no se puede confirmar la venta. Con stock, descuenta una vez y anular lo devuelve.
 - [ ] Importar la planilla: tiene que decir **0 se actualizan, 72 sin cambios, 2 filas omitidas** (Hawas Ice).
@@ -75,11 +107,13 @@ Tiene que terminar en `Todo en orden desde afuera`. Revisa rutas, 404, encabezad
 - [ ] Consola del navegador sin errores de política de contenido, con el mapa y las fotos a la vista.
 - [ ] iPhone y Android reales: teclado en el paso de entrega, último campo y botón accesibles.
 - [ ] Respaldo y recuperación (parte F) contra una base descartable.
+- [ ] Al terminar, limpiar: panel, volver el stock a vacío y deshacer las fotos. Los pedidos de prueba no se borran desde el panel; quedan en este proyecto, que nunca pasa a ser producción.
 
 ## E. Producción
 - [ ] Repetir B y C con proyecto y sitio **nuevos**: los de prueba tienen pedidos ficticios.
 - [ ] Limitar `*.supabase.co` en la política de contenido a la dirección exacta del proyecto.
 - [ ] Cargar en el panel: WhatsApp, stock real, precios faltantes, fotos autorizadas y textos.
+- [ ] `VITE_MURI_ETAPA=produccion`: quita el candado y habilita WhatsApp. No cargar `MURI_CLAVE_PRUEBA`.
 - [ ] Dominio a nombre de Thiago, HTTPS y `SITE_URL`.
 - [ ] El día del lanzamiento: `MURI_INDEX=1`, volver a compilar y controlar:
 ```bash
@@ -89,7 +123,7 @@ npm run verificar:sitio -- https://EL-DOMINIO --indexable
 ## F. Respaldo y vuelta atrás
 **Web:** en Netlify, Deploys, elegir la versión anterior y publicarla. No cambia la base.
 
-**Base:** hacer un respaldo antes de cada cambio de estructura y con la frecuencia que decida Thiago. La conexión se copia de Supabase (Connect) y se escribe sin guardarla en un archivo:
+**Base:** hace falta `pg_dump` 17 o posterior, la versión de Supabase; si es más viejo, el comando lo avisa. Hacer un respaldo antes de cada cambio de estructura y con la frecuencia que decida Thiago. La conexión se copia de Supabase (Connect) y se escribe sin guardarla en un archivo:
 ```bash
 read -rs MURI_DB_URL && export MURI_DB_URL
 ```

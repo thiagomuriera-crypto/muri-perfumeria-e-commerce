@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import './admin.css'
 import { Icon, Logo } from '../components/ui.tsx'
-import { AUTH, IS_DEMO, api, errorText, resetDemo } from '../lib/api.ts'
+import { AUTH, IS_DEMO, IS_STAGING, api, errorText, resetDemo } from '../lib/api.ts'
 import { useStore } from '../lib/store.tsx'
 import type { OrderStats } from '../lib/types.ts'
 import { plural, slugify } from '../lib/util.ts'
@@ -45,7 +45,7 @@ function Panel({ out }: { out: () => void }) {
   }
   const go = (t: typeof TABS[number]) => { setTab(t); setErr(''); setSeek('') }, name = (t: string) => `${t}${t === 'Pedidos' && stats.pending ? ` (${stats.pending})` : ''}${t === 'Productos' && dirty ? ' •' : ''}`
   return <div className="adm" aria-busy={busy}><nav className="adm-side" aria-label="Panel"><Logo /><select className="adm-sel" aria-label="Sección del panel" value={tab} onChange={e => go(e.target.value as typeof tab)}>{TABS.map(t => <option key={t} value={t}>{name(t)}</option>)}</select>{TABS.map(t => <button key={t} className={t === tab ? 'on' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}>{name(t)}</button>)}<span className="sp" /><Link to="/">Ver la tienda</Link>{!IS_DEMO && <button className="exit" onClick={out}>Cerrar sesión</button>}</nav>
-    <main className="adm-main">{IS_DEMO && <div className="adm-demo"><span><b>Panel de demostración.</b> Guarda solo en este navegador y no pide contraseña. Nada de esto pasa a la tienda real.</span><button className="btn ghost small" onClick={() => setAsk(true)}>Restaurar datos iniciales</button></div>}
+    <main className="adm-main">{IS_DEMO && <div className="adm-demo"><span><b>Panel de demostración.</b> Guarda solo en este navegador y no pide contraseña. Nada de esto pasa a la tienda real.</span><button className="btn ghost small" onClick={() => setAsk(true)}>Restaurar datos iniciales</button></div>}{IS_STAGING && <div className="adm-demo"><span><b>Panel del sitio de prueba.</b> Trabaja sobre la base de prueba, no sobre la tienda. No cargues datos de clientes ni el WhatsApp real.</span></div>}
       {err && <div className="error adm-err" role="alert"><span>{err}</span>{err === AUTH && !IS_DEMO ? <button className="link" onClick={out}>Ingresar</button> : <button className="link" onClick={start}>Actualizar</button>}</div>}
       {!data ? !err && <div className="boot"><i className="spin" /></div> : tab === 'Pedidos' ? <Orders stats={stats} tick={tick} products={data.products} run={run} busy={busy} fix={t => { go('Productos'); setSeek(t) }} /> : tab === 'Productos' ? <Products key={seek} seek={seek} data={data} run={run} busy={busy} edits={edits} setEdits={setEdits} refresh={load} /> : tab === 'Importar' ? <Import data={data} run={run} busy={busy} /> : tab === 'Fotos' ? <Photos data={data} run={run} busy={busy} /> : tab === 'Categorías' ? <Cats data={data} run={run} /> : <ContentTab c={data.content} products={data.products} run={run} drafts={drafts.current} />}</main>
     {ask && <Confirm title="¿Restaurar los datos iniciales?" yes="Restaurar" close={() => setAsk(false)} onYes={() => { resetDemo(); setEdits({}); drafts.current.clear(); run(async () => { }, 'Datos iniciales restaurados.') }}><p>Se borran los cambios y los pedidos de prueba de este navegador.</p></Confirm>}

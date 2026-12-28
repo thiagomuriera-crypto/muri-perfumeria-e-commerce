@@ -4,7 +4,7 @@ import { configError } from '../src/lib/config.ts'
 import { cleanInfo } from '../src/lib/checkout.ts'
 import { contentError } from '../src/lib/content.ts'
 import { CONTENT } from '../src/data/contenido.ts'
-import { fromBackup, parseCsv, parseRows, plan, readHeader, toBackup, toCsv } from '../src/lib/importer.ts'
+import { fromBackup, parseCsv, parseRows, plan, priceSheet, readHeader, stockSheet, toBackup, toCsv } from '../src/lib/importer.ts'
 import { undoable, EMPTY, applyChanges, creation, diff, duplicateOf, imageOk, inverse, newSlug, productError, price, rebase, whole } from '../src/lib/products.ts'
 import type { Category, Product } from '../src/lib/types.ts'
 const all = catalog as Product[], cats: Category[] = [{ slug: 'arabes', name: 'Perfumes árabes', position: 1 }, { slug: 'disenador', name: 'Perfumes de diseñador', position: 2 }], cs = cats.map(c => c.slug), none = () => false
@@ -60,9 +60,9 @@ test('el respaldo recupera precios, respeta el stock y rechaza archivos ajenos',
   for (const t of ['x', '{}', '[]', 'null', '{"app":"muri","tipo":"productos","version":1,"productos":[null]}', '{"app":"muri","tipo":"productos","version":1,"productos":[{"slug":"../x"}]}', '{"app":"muri","tipo":"productos","version":1,"productos":[{"slug":"lattafa-khamrah","brand":5}]}', text.replace('63000', '-1')]) assert.throws(() => fromBackup(t, now, cats, false), Error, t.slice(0, 60))
 })
 test('la versión real no se compila a medias ni con una clave secreta', () => {
-  const u = 'https://abc.supabase.co', jwt = (role: string) => `x.${btoa(JSON.stringify({ role }))}.y`, e = (url: string, key: string, real = true, x = {}) => configError({ VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key, ...x }, real)
+  const u = 'https://abc.supabase.co', jwt = (role: string) => `x.${btoa(JSON.stringify({ role }))}.y`, e = (url: string, key: string, real = true, x = {}) => configError({ VITE_MURI_ETAPA: 'prueba', VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key, ...x }, real)
   assert.equal(e(u, 'sb_publishable_1'), ''); assert.equal(e(u, jwt('anon')), ''); assert.equal(e('', '', false), ''); assert.match(e('', ''), /Faltan/); assert.match(e(u, '', false), /Falta VITE/); assert.match(e('', 'k', false), /Falta VITE/); assert.match(e('http://abc.supabase.co', 'k'), /https/); assert.match(e('https://malo.example', 'k'), /dirección/)
-  assert.match(e(u, 'sb_secret_1'), /secreta/); assert.match(e(u, jwt('service_role')), /secreta/); assert.match(e(u, 'k', true, { VITE_SERVICE_ROLE: 'x' }), /a la vista/)
+  assert.match(e(u, 'sb_secret_1'), /secreta/); assert.match(e(u, jwt('service_role')), /secreta/); for (const VITE_MURI_ETAPA of [undefined, '', 'staging', 'Produccion']) assert.match(e(u, 'k', false, { VITE_MURI_ETAPA }), /VITE_MURI_ETAPA/); assert.equal(e(u, 'k', true, { VITE_MURI_ETAPA: 'produccion' }), ''); assert.match(e(u, 'k', true, { VITE_SERVICE_ROLE: 'x' }), /a la vista/)
 })
 test('el contenido no admite enlaces ni imágenes peligrosos', () => {
   const b = CONTENT.banners[0]; for (const to of ['javascript:alert(1)', '//malo.example', 'https://malo.example', '/\\malo.example', '']) assert.match(contentError('banners', [{ ...b, buttons: [{ label: 'x', to }] }]), /enlace interno/)
@@ -89,4 +89,9 @@ test('deshacer no pisa lo que cambió después de importar', () => {
   const nu = creation(mk({ slug: 'marca-nueva', import_key: 'marca-nueva', name: 'Nueva', price_retail: 100 })), done = [diff(K, { ...K, price_retail: 64000, stock: 9 })!, nu], after = applyChanges(all, done, cs, none), sold = after.map(p => p.slug === K.slug ? { ...p, stock: 7 } : p)
   const u = undoable(done, sold); assert.deepEqual(u.changes, [{ slug: K.slug, was: { price_retail: 64000 }, set: { price_retail: 63000 } }, { slug: 'marca-nueva', remove: true, was: nu.set, set: {} }]); assert.match(u.skipped.join(), /Khamrah: un dato cambió después/); const end = applyChanges(sold, u.changes, cs, none); assert.deepEqual([end.length, end.find(p => p.slug === K.slug)!.stock], [all.length, 7])
   const kept = after.map(p => p.slug === 'marca-nueva' ? { ...p, price_retail: 200 } : p); assert.match(undoable(done, kept).skipped.join(), /no se elimina/); assert.throws(() => applyChanges(kept, inverse([nu]), cs, none), /CAMBIO_MIENTRAS/)
+})
+test('las planillas para completar no cambian nada vacías y cargan solo lo que se escribe', () => {
+  const s = stockSheet(all), pr = priceSheet(all); assert.doesNotMatch(s + pr, /cost|ganancia|proveedor/i); assert.equal(parseCsv(s).length, 74); assert.equal(parseCsv(pr).length, 8)
+  for (const t of [s, pr]) { const r = plan(parseRows(parseCsv(t)), all, cats); assert.deepEqual([r.update.length, r.create.length, r.omitted.length], [0, 0, 0]) }
+  const r = plan(parseRows(parseCsv(s.replace(/(lattafa-khamrah;[^\r]*;)/, '$17').replace(/(afnan-9pm;[^\r]*;)/, '$10'))), all, cats); assert.deepEqual(Object.fromEntries(r.update.map(x => [x.p.slug, x.change.set])), { 'lattafa-khamrah': { stock: 7 }, 'afnan-9pm': { stock: 0 } })
 })

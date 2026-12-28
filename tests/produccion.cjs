@@ -26,7 +26,7 @@ async function panel(p, U) {
 }
 ;(async () => {
   for (const [v, re] of [[{}, /Faltan/], [{ VITE_SUPABASE_URL: DB }, /Falta VITE/], [{ VITE_SUPABASE_URL: DB, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_x' }, /secreta/]]) assert.throws(() => execSync(`npx vite build --outDir "${dir}"`, { stdio: 'pipe', env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '', MURI_REAL: '1', ...v } }), e => re.test(String(e.stderr))); console.log('ok la versión real no se compila sin configuración completa ni con una clave secreta')
-  execSync(`npx vite build --outDir "${dir}" --emptyOutDir`, { stdio: 'pipe', env: { ...process.env, VITE_SUPABASE_URL: DB, VITE_SUPABASE_PUBLISHABLE_KEY: 'clave-ficticia' } })
+  execSync(`npx vite build --outDir "${dir}" --emptyOutDir`, { stdio: 'pipe', env: { ...process.env, VITE_SUPABASE_URL: DB, VITE_SUPABASE_PUBLISHABLE_KEY: 'clave-ficticia', VITE_MURI_ETAPA: 'produccion' } })
   const js = fs.readdirSync(path.join(dir, 'assets')).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(dir, 'assets', f), 'utf8')).join(); assert.ok(!/sb_secret_[\w-]{8}|eyJ[\w-]{20,}\.eyJ/.test(js), 'ninguna clave dentro de la web'); assert.ok(!js.includes('lattafa-khamrah-100ml'), 'el catálogo de prueba no viaja en la versión real')
   const srv = await serve(dir), b = await chromium.launch()
   try {

@@ -6,5 +6,6 @@ export function configError(env: Record<string, string | undefined>, real: boole
   if (!url || !key) return `Falta ${url ? 'VITE_SUPABASE_PUBLISHABLE_KEY' : 'VITE_SUPABASE_URL'}. Cargá las dos o ninguna.`
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url)) return 'VITE_SUPABASE_URL tiene que ser la dirección https del proyecto.'
   let role = ''; try { role = JSON.parse(atob(key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role } catch { /* no es una clave con ese formato */ }
-  return key.startsWith('sb_secret_') || role === 'service_role' ? 'Esa clave es secreta y da acceso total. Usá la clave pública (publishable).' : ''
+  if (key.startsWith('sb_secret_') || role === 'service_role') return 'Esa clave es secreta y da acceso total. Usá la clave pública (publishable).'
+  return ['prueba', 'produccion'].includes(env.VITE_MURI_ETAPA ?? '') ? '' : 'Falta VITE_MURI_ETAPA: "prueba" (nunca abre WhatsApp y pide clave para entrar) o "produccion".'
 }

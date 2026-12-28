@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { IS_DEMO } from '../lib/api.ts'
+import { IS_DEMO, IS_STAGING, IS_TEST } from '../lib/api.ts'
 import { unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
 import { finder, money, plural, safeUrl } from '../lib/util.ts'
@@ -65,7 +65,7 @@ function Footer() {
     <p className="wrap legal">MURI Perfumería. Las marcas mencionadas pertenecen a sus titulares.{IS_DEMO && <> <Link to="/admin">Panel administrativo</Link></>}</p></footer>
 }
 
-/** Solo en la demostración: adónde iría el mensaje y qué diría, sin abrir WhatsApp. */
+/** En la demostración y en el sitio de prueba: adónde iría el mensaje y qué diría, sin abrir WhatsApp. */
 function WaDraft() {
   const { draft, setDraft } = useStore(), close = () => setDraft(null), d = useDialog(draft !== null, close)
   return <dialog className="confirm wa-draft" {...d} aria-labelledby="wa-title"><h2 id="wa-title">Así se abriría WhatsApp</h2><p>Es una prueba: no se abre ni se envía nada.</p><Dest key={draft} text={draft ?? ''} /><pre tabIndex={0} aria-label="Mensaje">{draft}</pre><button className="btn wide" onClick={close}>Entendido</button></dialog>
@@ -86,7 +86,8 @@ export function Layout() {
   useEffect(() => { const f = () => { seen.set(loc.key, scrollY) }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [loc.key])
   return <><a className="skip" href="#contenido">Ir al contenido</a>
     {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b>, no vende <u>Qué falta</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía falta confirmar la disponibilidad y sumar las fotos reales de cada perfume. WhatsApp no se abre: te mostramos el destino y el mensaje.</p></details>}
-    <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />{IS_DEMO && <WaDraft />}
+    {IS_STAGING && <details className="demo"><summary><b>Sitio de prueba</b>, no vende <u>Qué significa</u></summary><p>Los pedidos quedan solo en la base de prueba y WhatsApp no se abre. Usá datos inventados, no los de una persona real.</p></details>}
+    <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />{IS_TEST && <WaDraft />}
     <div className="toasts" role="status" popover="manual" ref={pop}>{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
     {wa.on && <a className="wa-float" {...wa.to(HELLO)} aria-label="Escribinos por WhatsApp"><WaIcon /></a>}</>
 }
