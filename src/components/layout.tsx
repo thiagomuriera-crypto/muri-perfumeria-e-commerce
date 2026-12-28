@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } fr
 import { IS_DEMO } from '../lib/api.ts'
 import { unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
-import { asset, finder, money, plural, safeUrl } from '../lib/util.ts'
+import { asset, finder, money, phoneText, plural, safeUrl } from '../lib/util.ts'
 import { Cart } from './cart.tsx'
 import { Icon, Logo, Money, Star, WaButton, WaIcon, photo, useDialog, useWa } from './ui.tsx'
 
@@ -28,8 +28,8 @@ export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFoc
 
 /** Estado del pedido. Vive en el encabezado, no flota: así nunca tapa precios ni botones. */
 function OrderBar() {
-  const { sum, setCartOpen } = useStore(), left = sum.tier === 1 ? 3 - sum.units : 6 - sum.units, goal = sum.tier === 1 ? 'el precio mayorista' : 'el mejor precio'
-  return <button className="order-bar" onClick={() => setCartOpen(true)}><span className="pips" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < sum.units ? 'on' : ''} />)}</span>
+  const { sum, setCartOpen, adv } = useStore(), left = sum.tier === 1 ? 3 - sum.units : adv ? 6 - sum.units : 0, goal = sum.tier === 1 ? 'el precio mayorista' : 'el mejor precio'
+  return <button className="order-bar" onClick={() => setCartOpen(true)}><span className="pips" aria-hidden="true">{Array.from({ length: adv ? 6 : 3 }, (_, i) => <i key={i} className={i < sum.units ? 'on' : ''} />)}</span>
     {sum.savings > 0 && <span>Tu pedido ahorra <Money v={sum.savings} /></span>}{left > 0 && <span className={sum.savings > 0 ? 'extra' : ''}>{left === 1 ? 'Falta' : 'Faltan'} {plural(left)} para {goal}</span>}{left <= 0 && sum.savings <= 0 && <span>Ver tu pedido</span>}</button>
 }
 const HELLO = 'Hola, MURI. Quiero hacer una consulta.'
@@ -65,6 +65,12 @@ function Footer() {
     <p className="wrap legal">MURI Perfumería. Las marcas mencionadas pertenecen a sus titulares.{IS_DEMO && <> <Link to="/admin">Panel administrativo</Link></>}</p></footer>
 }
 
+/** Solo en la demostración: adónde iría el mensaje y qué diría, sin abrir WhatsApp. */
+function WaDraft() {
+  const { draft, setDraft, content } = useStore(), wa = useWa(), close = () => setDraft(null), d = useDialog(draft !== null, close)
+  return <dialog className="confirm wa-draft" {...d} aria-labelledby="wa-title"><h2 id="wa-title">Así se abriría WhatsApp</h2><p>Es una prueba: no se abre ni se envía nada.</p><dl><dt>Destino</dt><dd>{wa.ok ? phoneText(content.settings.whatsapp) : 'Sin número cargado'}</dd></dl><pre tabIndex={0} aria-label="Mensaje">{draft}</pre><button className="btn wide" onClick={close}>Entendido</button></dialog>
+}
+
 /** Altura de cada pantalla visitada, para volver al mismo lugar del catálogo. */
 const seen = new Map<string, number>()
 export function Layout() {
@@ -79,8 +85,8 @@ export function Layout() {
   useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else if (how === 'POP') { const y = seen.get(loc.key) ?? 0; requestAnimationFrame(() => scrollTo(0, y)) } else if (how === 'PUSH') scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key]) // filtrar reemplaza la dirección y no mueve la página
   useEffect(() => { const f = () => { seen.set(loc.key, scrollY) }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [loc.key])
   return <><a className="skip" href="#contenido">Ir al contenido</a>
-    {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b> con datos provisorios <u>Ver cuáles</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía son provisorios: las fotos, el stock, el precio desde 6 unidades y qué perfumes figuran como nuevos o más vendidos.</p></details>}
-    <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />
+    {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b>, no vende <u>Qué falta</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía falta confirmar: la disponibilidad, el precio desde 6 unidades y las fotos, que son ilustrativas. WhatsApp no se abre: te mostramos el destino y el mensaje.</p></details>}
+    <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />{IS_DEMO && <WaDraft />}
     <div className="toasts" role="status" popover="manual" ref={pop}>{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>
     {wa.on && <a className="wa-float" {...wa.to(HELLO)} aria-label="Escribinos por WhatsApp"><WaIcon /></a>}</>
 }

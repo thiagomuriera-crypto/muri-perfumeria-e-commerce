@@ -1,6 +1,7 @@
 // Encabezado, banners y beneficios. Uso: servidor en http://localhost:4173 y luego  node tests/portada.cjs
+const { seed, NEWS } = require('./demo.cjs')
 const { chromium } = require('playwright'), assert = require('assert/strict'), U = 'http://localhost:4173', ok = t => console.log('ok', t)
-const open = async (b, w, h, o = {}) => { const m = w < 760, c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: m, isMobile: m, ...o }), p = await c.newPage(); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(U); await p.waitForSelector('.hero'); return p }
+const open = async (b, w, h, o = {}) => { const m = w < 760, c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: m, isMobile: m, ...o }), p = (await seed(c, { news: NEWS }), await c.newPage()); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(U); await p.waitForSelector('.hero'); return p }
 const idx = p => p.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(x => x.classList.contains('on')))
 async function layout(b, w, h) {
   const p = await open(b, w, h, { reducedMotion: 'reduce' }); let height

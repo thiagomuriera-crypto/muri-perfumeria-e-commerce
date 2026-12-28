@@ -10,7 +10,7 @@ export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }
 export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos' }
 export interface Content {
-  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; pickup_text: string; map_query: string }
+  settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; /** Transportista nacional: se nombra solo si aceptó perfumes con alcohol. */ carrier?: string; carrier_ok?: boolean; pickup_text: string; map_query: string }
   banners: Banner[]
   faqs: { q: string; a: string }[]
   testimonials: { name: string; text: string; image: string; source: string; /** Hay permiso del cliente para publicarlo. */ ok?: boolean }[]
@@ -19,11 +19,13 @@ export interface Content {
 }
 export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
 export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }
-export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; place?: string | null; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[]; /** Cambios de estado, del más viejo al más nuevo. */ events?: { from: OrderStatus; to: OrderStatus; at: string }[] }
+export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; place?: string | null; province?: string | null; zip?: string | null; ship_to?: string | null; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[]; /** Cambios de estado, del más viejo al más nuevo. */ events?: { from: OrderStatus; to: OrderStatus; at: string }[] }
 export interface OrderQuery { status?: OrderStatus; q?: string; before?: number; limit?: number }
 export interface OrderStats { all: number; pending: number; confirmed: number; sold: number }
 export interface OrderResult { number: number; tier: Tier; units: number; total: number; savings: number; items: OrderItem[] }
-export type Delivery = 'retiro' | 'envio' | 'dia'
-export interface OrderInfo { name: string; delivery: Delivery | ''; place: string }
+export type Delivery = 'retiro' | 'moto' | 'envio'
+export type ShipTo = 'domicilio' | 'sucursal'
+/** `place`: barrio o localidad. Nunca la dirección: se coordina después por WhatsApp. */
+export interface OrderInfo { name: string; delivery: Delivery | ''; place: string; province: string; zip: string; ship_to: ShipTo | '' }
 /** `seen`: precios que vio el cliente, para avisarle si cambian. */
 export interface Line { slug: string; qty: number; seen?: string }

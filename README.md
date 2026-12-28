@@ -25,6 +25,8 @@ Tienda (React + Vite), base de datos y permisos (Supabase), alojamiento (Netlify
 | `npm run build:preview` | vista previa autocontenida |
 
 ## Puesta en marcha (necesita autorización del dueño)
+Lista completa, con ambiente de prueba y controles: [docs/INFRAESTRUCTURA.md](docs/INFRAESTRUCTURA.md). Resumen:
+
 1. Crear un proyecto de Supabase **nuevo**, exclusivo para MURI.
 2. Aplicar `supabase/migrations/0001_muri.sql` y luego `supabase/seed.sql`.
 3. En Authentication: desactivar el registro público, crear el usuario del dueño y activar MFA si está disponible.
@@ -38,7 +40,7 @@ El panel está en `/admin`. En el modo real no hay ningún enlace público hacia
 Estado, pendientes y lista de lanzamiento: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Reglas de negocio
-Escala según el total de perfumes (1-2, 3-5, 6+), sin acumular. Una oferta se aplica solo si es más baja que el precio de la escala. Sin precio avanzado cargado, desde 6 unidades rige el mayorista. `stock` vacío = "a confirmar": se puede pedir, pero no confirmar la venta. El stock baja una sola vez al confirmar y vuelve si se anula.
+Escala según el total de perfumes (1-2, 3-5, 6+), sin acumular. Una oferta se aplica solo si es más baja que el precio de la escala. Mientras ningún perfume publicado tenga precio desde 6, esa tarifa figura "a confirmar" y rige el mayorista. `stock` vacío = "Disponibilidad a confirmar": se puede pedir, pero no confirmar la venta. El stock baja una sola vez al confirmar y vuelve si se anula.
 
 ## Datos
-El Excel de costos **no** está en el proyecto y los costos nunca se importan. Para regenerar el catálogo inicial: `python tools/catalogo_desde_excel.py archivo.xlsx`. Las notas olfativas de `tools/fichas_verificadas.json` salen de fichas publicadas por marcas y tiendas (diciembre 2026); revisarlas contra el envase. Las imágenes de `public/img` son renders propios e ilustrativos (`tools/render_bottles.py`).
+Los precios minorista y mayorista son los de las columnas de venta de la planilla, sin redondear a cien; solo se ajustan los centavos al peso más cercano. El Excel de costos **no** está en el proyecto y los costos nunca se importan. Para regenerar el catálogo inicial: `python tools/catalogo_desde_excel.py archivo.xlsx`. Las notas olfativas de `tools/fichas_verificadas.json` salen de fichas publicadas por marcas y tiendas (diciembre 2026); revisarlas contra el envase. Las imágenes de `public/img` son renders propios e ilustrativos (`tools/render_bottles.py`).

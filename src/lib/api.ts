@@ -1,6 +1,6 @@
 import catalog from '../data/catalogo.json'
-import { CONTENT, DEMO } from '../data/contenido.ts'
-import { totals, unitPrice } from './pricing.ts'
+import { CONTENT } from '../data/contenido.ts'
+import { hasAdvanced, totals, unitPrice } from './pricing.ts'
 import { infoErrors } from './checkout.ts'
 import { contentError } from './content.ts'
 import { applyChanges, type Change } from './products.ts'
@@ -28,13 +28,14 @@ const checkContent = <K extends keyof Content>(k: K, v: Content[K]) => { const e
 
 // ───────── Modo demostración: todo vive en este navegador ─────────
 function demoApi(): Api {
-  const KEY = 'muri-demo-1'
+  const KEY = 'muri-demo-2'
   type DB = { products: Product[]; categories: Category[]; content: Content; orders: Order[]; keys: Record<string, number> }
-  const fresh = (): DB => ({ categories: CATS, content: CONTENT, orders: [], keys: {}, products: (catalog as Product[]).map(p => ({ ...p,
-    price_advanced: p.price_retail && Math.round(p.price_retail * (1 - DEMO.advancedDiscount) / 100) * 100, bestseller: DEMO.bestseller.includes(p.slug), is_new: DEMO.is_new.includes(p.slug) })) })
+  // El número de prueba llega al compilar la vista previa privada (.env.preview.local). No está en el repositorio.
+  const start: Content = { ...CONTENT, settings: { ...CONTENT.settings, whatsapp: env.VITE_DEMO_WHATSAPP ?? '' } }
+  const fresh = (): DB => ({ categories: CATS, content: start, orders: [], keys: {}, products: catalog as Product[] })
   let db = clone(fresh()), last = ''
   // Cada operación parte de lo último guardado: otra pestaña (el panel) pudo cambiarlo.
-  const sync = () => { try { const v = localStorage.getItem(KEY); if (v && v !== last) { const x: DB = JSON.parse(v); x.content.home = { ...CONTENT.home, ...x.content.home }; x.content.settings = { ...CONTENT.settings, ...x.content.settings }; db = x; last = v } } catch { /* se sigue con lo que hay en memoria */ } }
+  const sync = () => { try { const v = localStorage.getItem(KEY); if (v && v !== last) { const x: DB = JSON.parse(v); x.content.home = { ...CONTENT.home, ...x.content.home }; x.content.settings = { ...start.settings, ...x.content.settings }; db = x; last = v } } catch { /* se sigue con lo que hay en memoria */ } }
   const commit = () => { const v = JSON.stringify(db); try { localStorage.setItem(KEY, v); last = v } catch (e) { if ((e as Error).name === 'QuotaExceededError') { if (last) db = JSON.parse(last); throw new Error('SIN_ESPACIO') } /* sin almacenamiento: dura hasta recargar */ } }
   const ops: Api = {
     async load(admin) { return clone({ products: admin ? db.products : db.products.filter(p => p.active), categories: db.categories, content: db.content }) },
@@ -44,8 +45,8 @@ function demoApi(): Api {
       if (!o) {
         const full = lines.map(l => { const product = db.products.find(p => p.slug === l.slug && p.active && p.price_retail != null); if (!product) throw new Error('PRODUCTO_NO_DISPONIBLE'); return { product, qty: l.qty } })
         const bad = full.filter(l => l.product.stock != null && l.product.stock < l.qty); if (bad.length) throw new Error('SIN_STOCK: ' + bad.map(l => `${title(l.product)} (quedan ${l.product.stock})`).join(', '))
-        const t = totals(full); if (t.total !== expected) throw new Error('PRECIO_CAMBIO')
-        o = { id: crypto.randomUUID(), number: db.orders.length + 1, status: 'pendiente', customer_name: info.name, delivery: info.delivery, place: info.place || null, tier: t.tier, units: t.units, retail_total: t.retail, total: t.total, savings: t.savings, created_at: new Date().toISOString(), confirmed_at: null,
+        const t = totals(full, hasAdvanced(db.products)); if (t.total !== expected) throw new Error('PRECIO_CAMBIO')
+        o = { id: crypto.randomUUID(), number: db.orders.length + 1, status: 'pendiente', customer_name: info.name, delivery: info.delivery, place: info.place || null, province: info.province || null, zip: info.zip || null, ship_to: info.ship_to || null, tier: t.tier, units: t.units, retail_total: t.retail, total: t.total, savings: t.savings, created_at: new Date().toISOString(), confirmed_at: null,
           items: full.map(l => ({ slug: l.product.slug, title: title(l.product), qty: l.qty, retail_price: l.product.price_retail!, unit_price: unitPrice(l.product, t.tier)! })) }
         db.orders.push(o); db.keys[key] = o.number; commit()
       }
@@ -56,7 +57,7 @@ function demoApi(): Api {
     async saveCategories(list, removed) { checkCats(list); if (db.products.some(p => removed.includes(p.category))) throw new Error('Esa categoría todavía tiene perfumes.'); db.categories = clone(list); commit() },
     async saveContent(key, value) { checkContent(key, value); db.content[key] = clone(value); commit() },
     async orders({ status, q = '', before, limit = 50 }) {
-      const w = norm(q).trim().replace(/\s+/g, ' '), l = db.orders.filter(o => (!status || o.status === status) && (!w || String(o.number) === w || norm(`${o.customer_name} ${o.place ?? ''}`).includes(w) || o.items.some(i => norm(i.title).includes(w)))).sort((a, b) => b.number - a.number)
+      const w = norm(q).trim().replace(/\s+/g, ' '), l = db.orders.filter(o => (!status || o.status === status) && (!w || String(o.number) === w || norm(`${o.customer_name} ${o.place ?? ''} ${o.province ?? ''}`).includes(w) || o.items.some(i => norm(i.title).includes(w)))).sort((a, b) => b.number - a.number)
       return clone({ total: l.length, rows: l.filter(o => !before || o.number < before).slice(0, limit) })
     },
     async orderStats() { const ok = db.orders.filter(o => o.status === 'confirmado'); return { all: db.orders.length, pending: db.orders.filter(o => o.status === 'pendiente').length, confirmed: ok.length, sold: ok.reduce((s, o) => s + o.total, 0) } },
@@ -89,7 +90,7 @@ async function supabaseApi(): Promise<Api> {
       for (const r of ok(s)!) content[r.key] = Array.isArray(r.value) ? r.value : { ...content[r.key] as object, ...r.value }
       return { products: ok(p) as Product[], categories: ok(c) as Category[], content: content as unknown as Content }
     },
-    async createOrder(lines, key, expected, i) { return ok(await sb.rpc('create_order', { p_items: lines.map(l => ({ slug: l.slug, qty: l.qty })), p_key: key, p_expected: expected, p_name: i.name, p_delivery: i.delivery, p_place: i.place })) as OrderResult },
+    async createOrder(lines, key, expected, i) { return ok(await sb.rpc('create_order', { p_items: lines.map(l => ({ slug: l.slug, qty: l.qty })), p_key: key, p_expected: expected, p_name: i.name, p_delivery: i.delivery, p_place: i.place, p_province: i.province, p_zip: i.zip, p_ship_to: i.ship_to })) as OrderResult },
     async session() { return !!(await sb.auth.getSession()).data.session && admin() },
     async login(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error('El correo o la contraseña no son correctos.'); if (!await admin()) { await sb.auth.signOut(); throw new Error('Esta cuenta no tiene permiso de administrador.') } },
     async logout() { await sb.auth.signOut() },
@@ -105,7 +106,7 @@ async function supabaseApi(): Promise<Api> {
 let inst: Promise<Api> | undefined
 // La condición va escrita acá para que la versión real no incluya la demostración ni su catálogo.
 export const api = () => inst ??= !import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ? Promise.resolve(demoApi()) : supabaseApi()
-export const resetDemo = () => { try { localStorage.removeItem('muri-demo-1') } catch { /* nada */ } inst = undefined }
+export const resetDemo = () => { try { localStorage.removeItem('muri-demo-2') } catch { /* nada */ } inst = undefined }
 
 /** Sesión vencida o sin permiso: el panel ofrece volver a ingresar. */
 export const AUTH = 'Tu sesión venció o no tiene permiso. Volvé a ingresar.'

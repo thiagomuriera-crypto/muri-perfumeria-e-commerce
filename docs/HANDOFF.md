@@ -14,16 +14,18 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Catálogo y fichas | aprobada | `626f172` |
 | Carrito y pedido por WhatsApp | aprobada | `207bab5` |
 | Panel, persistencia y seguridad | aprobada (correcciones en la auditoría) | `8bc5eb8` |
-| Auditoría final integral | hecha, en revisión | misma rama y PR 1 |
+| Auditoría final integral | aprobada en general | `2a2c86e` |
+| Datos reales: precios, disponibilidad, logística, fotos e infraestructura | hecha, en revisión | misma rama y PR 1 |
 
 ## Reglas que no se tocan sin el dueño
 - Precios, escala por total de unidades (1-2, 3-5, 6+), márgenes y stock.
 - Publicar, contratar, conectar cuentas o cargar claves.
 - Nada inventado: testimonios, estadísticas, reputación, notas olfativas, fechas, transportes, costos ni horarios.
-- Datos confirmados: más de 2 años de trayectoria, retiro coordinado en Remedios de Escalada, envíos a todo el país y entrega en el día según cobertura.
+- Datos confirmados: más de 2 años de trayectoria, retiro coordinado en Remedios de Escalada, motomensajería y envíos nacionales, ambos a cotizar. Hay un WhatsApp comercial confirmado: el dueño lo tiene y no se escribe en este repositorio.
 
 ## Cómo se comporta lo que falta
-- **Demostración:** un aviso discreto dice qué contenido real falta.
+- **Sin verificar, no se muestra:** más vendidos, novedades (sección y banner), Instagram, Mercado Libre, testimonios y contadores aparecen solo al cargarlos en el panel. En su lugar, la portada muestra un perfume por marca, sin decir que son los preferidos.
+- **Precio desde 6:** la planilla trae dos escalones. Mientras nadie cargue el tercero, figura "A confirmar" y se cobra el mayorista, en la web y en la base. No existe un tramo de 12.
 - **Modo real:** lo que no tiene datos no aparece. Sin un WhatsApp válido no hay botones de WhatsApp, no se muestra el asesoramiento y no se puede enviar el pedido.
 - Mercado Libre muestra ventas y reputación solo si hay enlace y se marcó que fueron revisadas. Un testimonio no se guarda sin confirmar el permiso.
 - El mapa usa solo la localidad. Si Google no responde, quedan la zona escrita y el enlace.
@@ -32,24 +34,26 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Buscador:** ignora acentos, mayúsculas, signos y espacios de más. Busca en marca, nombre, género, familia, concentración, contenido y notas. Encabezado y catálogo usan la misma función (`finder` en `src/lib/util.ts`).
 - **Filtros:** dentro de un grupo suman; entre grupos se cruzan. Cada opción muestra cuántos perfumes quedarían. Viajan en la dirección, así que se pueden compartir. "Limpiar filtros" conserva la búsqueda y el orden.
 - **Orden:** siempre por precio minorista; los empates van por nombre. No cambia al sumar perfumes al carrito.
-- **Stock:** sin dato = "Stock a confirmar" (se puede pedir); 0 = "Sin stock" (no se agrega); sin precio = "Consultar precio" (no se agrega).
+- **Stock:** sin dato = "Disponibilidad a confirmar" (se puede pedir); 0 = "Sin stock" (no se agrega); sin precio = "Consultar precio" (no se agrega).
 - **Ficha:** escalones, mezcla y ahorro salen de `src/lib/pricing.ts`, igual que el carrito. Los datos sin verificar se nombran como pendientes, no se completan. De 73 perfumes, 14 tienen notas, género y familia; 41, contenido; 45, concentración.
 
 ## Carrito y pedido: cómo funciona
 - **Dos pasos:** perfumes, y después entrega. Precio por la suma de unidades, con ahorro contra el precio minorista.
 - **Estado del pedido:** es una franja del encabezado (`OrderBar`). No hay avisos del pedido flotando sobre el contenido.
-- **Datos mínimos:** nombre y modalidad (retiro, envío o en el día). El envío pide localidad y provincia; la entrega en el día, barrio o localidad. No se pide dirección, teléfono ni datos de pago.
+- **Datos mínimos:** nombre y modalidad. Motomensajería pide provincia y barrio o localidad. Envío nacional pide provincia, localidad y código postal, con preferencia opcional de domicilio o sucursal. No se pide dirección, DNI, teléfono ni datos de pago.
+- **Costo:** el envío nunca está incluido. El carrito y el mensaje lo dicen.
+- **Transportista:** no se nombra ninguno. El panel tiene un campo, y se muestra solo al marcar que aceptó perfumes con alcohol. Correo Argentino informa que no transporta líquidos inflamables: no prometerlo sin una confirmación específica.
 - **Cambios de stock o precio:** al abrir el carrito, o al volver a la pestaña, se releen. Si algo cambió, se ajusta, se recalcula y se avisa.
-- **Demostración:** arma un mensaje marcado como prueba y **no abre WhatsApp**, aunque haya un número cargado.
+- **Demostración:** arma un mensaje marcado como prueba y **no abre WhatsApp**. Todos los botones muestran el destino y el texto en pantalla. El destino de la vista previa privada sale de `VITE_DEMO_WHATSAPP`, en un archivo que git ignora.
 - **Modo real:** la base valida lo mismo que la pantalla (`src/lib/checkout.ts` y `create_order`): datos completos, destinatario, producto publicado con precio, stock y total. Un reintento sin cambios no duplica el pedido. WhatsApp se abre solo si la base lo aceptó, y el cliente tiene que enviar el mensaje.
 - **Stock:** no se descuenta con el carrito ni con el mensaje; solo cuando el dueño confirma la venta.
-- **Migración:** se editó `0001_muri.sql` porque todavía no se aplicó en ninguna base. Agrega la entrega en el día y la localidad (`orders.place`), visible solo para el administrador.
+- **Migración:** se editó `0001_muri.sql` porque todavía no se aplicó en ninguna base. Guarda localidad, provincia, código postal y preferencia (`orders.place`, `province`, `zip`, `ship_to`), visibles solo para el administrador.
 
 ## Panel: cómo funciona
 - **Productos:** lista pensada para celular con precios por escalón, stock y publicación. Se guardan juntos o no se guarda ninguno. Un valor inválido se explica; nunca se corrige solo.
 - **Stock:** vacío = "a confirmar"; 0 = "sin stock". Son estados distintos en el panel, la tienda y la base.
 - **Identificador:** se crea una vez y no cambia al editar el nombre. No se admiten dos perfumes con la misma marca, nombre, contenido y concentración.
-- **Fotos:** se rotulan "Imagen ilustrativa" hasta marcar que son reales. Se vuelven a dibujar antes de subir, así que no viaja la ubicación.
+- **Fotos:** se rotulan "Imagen ilustrativa" hasta marcar que son reales. Las reales se ven enteras sobre blanco, en el mismo marco. Cobertura y permisos: [FOTOS](FOTOS.md). Se vuelven a dibujar antes de subir, así que no viaja la ubicación.
 - **Ofertas:** exigen confirmar que son reales y están vigentes.
 - **Eliminar o despublicar:** un perfume que figura en un pedido no se elimina. Despublicado no se ve ni se compra, y conserva su historial.
 - **Dos pantallas a la vez:** cada cambio manda el valor que se veía. Si otro lo modificó (por ejemplo, una venta), se rechaza, se muestran los datos nuevos y se conserva el resto de lo escrito.
@@ -76,7 +80,10 @@ Son verificaciones en local, con Postgres descartable y respuestas simuladas. **
 **Límites conocidos:** la sesión queda guardada en el navegador del dueño, por lo que conviene un dispositivo propio y doble factor. El freno por origen usa solo `cf-connecting-ip`, el encabezado que debería poner Cloudflare delante de Supabase; `x-forwarded-for` se ignora porque se puede inventar. **Falta comprobarlo en el proyecto real:** si ese encabezado no llega, queda solo el tope general de 30 por minuto, que además un atacante podría agotar para frenar pedidos legítimos. La búsqueda de pedidos recorre toda la tabla: alcanza para miles, no se midió con cientos de miles.
 
 ## Privacidad: decisión pendiente
-Un pedido guarda nombre, modalidad y localidad; solo lo ve el administrador. No hay plazo de conservación ni borrado automático: lo tiene que definir el dueño, con el texto legal que corresponda.
+Un pedido guarda nombre, modalidad, localidad, provincia, código postal y preferencia de entrega; solo lo ve el administrador. No hay plazo de conservación ni borrado automático: lo tiene que definir el dueño, con el texto legal que corresponda.
+
+## Tipografía demorada
+Si Manrope no llega en un segundo, esa visita usa la letra de espera y no la cambia después. Así nada se corre: 0 px con demoras de 0,6, 2 y 5 segundos en cinco anchos. A cambio, esa primera visita se ve con otra letra; la siguiente ya la tiene guardada.
 
 ## Pruebas
 Con `npm run build` y `dist` servido en `localhost:4173`:
@@ -100,22 +107,24 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 
 ## Lista de lanzamiento
 **Datos del dueño**
-- [ ] Precio de 6 a 11 unidades (hoy es una estimación provisoria de la demostración; no está en la base) y qué pasa desde 12: hoy la web dice "6 o más".
-- [ ] Hawas Ice: está dos veces en la planilla con datos distintos; decidir cuál vale.
+- [ ] Precio desde 6 unidades, y si habrá otro desde 12.
+- [ ] Centavos: 0,5 y fracciones de la planilla se ajustan al peso más cercano. Confirmar que sirve.
+- [ ] Hawas Ice: está dos veces en la planilla con datos distintos; decidir cuál vale. Hasta entonces dice "Consultar precio" y no se compra.
 - [ ] Precio de los 6 perfumes sin precio.
 - [ ] Stock real.
 - [ ] Más vendidos y novedades reales, con su orden.
-- [ ] Número de WhatsApp.
-- [ ] Logística: cobertura de entrega en el día, costos y horarios de retiro.
+- [ ] Cargar el WhatsApp en el panel de la tienda real.
+- [ ] Transportista nacional que acepte perfumes con alcohol.
 - [ ] Enlaces de Instagram y Mercado Libre; ventas y reputación verificadas.
-- [ ] Fotos reales: Thiago, depósito, productos, despachos y videos.
+- [ ] Permiso escrito para las fotos de los 73 perfumes ([FOTOS](FOTOS.md)).
+- [ ] Fotos de Thiago, depósito, despachos y videos.
 - [ ] Testimonios con permiso.
 - [ ] Confirmar los textos de "Quiénes somos", incluido el nombre.
 - [ ] Política de cambios y devoluciones, y textos legales que correspondan. Hoy la web no promete ninguna.
 
 - [ ] Datos olfativos, contenido y concentración verificados de los perfumes incompletos.
 
-**Técnico, con autorización**
+**Técnico, con autorización** (paso a paso en [INFRAESTRUCTURA](INFRAESTRUCTURA.md))
 - [ ] Definir cuánto tiempo se guardan los pedidos con nombre y localidad, y avisarlo en el texto legal.
 - [ ] Base nueva y exclusiva, usuario del dueño y permisos (pasos en el README).
 - [ ] Publicación en Netlify, dominio y variables. Comprobar que una dirección inexistente responda 404 y que un perfume nuevo abra.

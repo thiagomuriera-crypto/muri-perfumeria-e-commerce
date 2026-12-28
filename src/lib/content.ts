@@ -14,6 +14,8 @@ export function contentError<K extends keyof Content>(key: K, value: Content[K])
     if (s.whatsapp.trim() && !waOk(s.whatsapp)) return 'WhatsApp: escribí el número completo con código de país, por ejemplo 54911 y el número.'
     if (/\d/.test(s.map_query)) return 'Zona del mapa: poné solo la localidad, sin calle ni altura.'
     if (/\b(calle|av|avenida|pasaje)\b\.?[^\d]*\d/i.test(s.pickup_text)) return 'Retiro presencial: no publiques la dirección exacta; se pasa por WhatsApp.'
+    if ((s.carrier ?? '').length > 60) return 'Transportista: usá un nombre más corto.'
+    if (s.carrier?.trim() && !s.carrier_ok) return 'Transportista: marcá que te confirmó que acepta perfumes con alcohol, o dejalo vacío.'
     if ((s.ml_sales.trim() || s.ml_reputation.trim()) && !s.ml_confirmed) return 'Mercado Libre: marcá que revisaste las ventas y la reputación en tu perfil, o dejalas vacías.'
     return link(s.instagram_url, 'Instagram') || link(s.mercadolibre_url, 'Mercado Libre')
   }

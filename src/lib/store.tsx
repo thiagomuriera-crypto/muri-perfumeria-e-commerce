@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './api.ts'
-import { tierFor, tierName, totals } from './pricing.ts'
+import { hasAdvanced, tierName, totals } from './pricing.ts'
 import type { Category, Content, Line, Product } from './types.ts'
 import { buyable, title } from './util.ts'
 
@@ -8,8 +8,9 @@ interface Toast { id: number; text: string; big?: boolean }
 interface Store {
   products: Product[]; categories: Category[]; content: Content; reload: () => Promise<Product[]>; /** Vuelve a leer precios y stock; si no hay conexión, sigue con lo que hay. */ refresh: () => Promise<void>
   /** Cambios que afectaron el pedido (stock, precio, publicación). */ notices: string[]; dismiss: () => void
-  lines: { product: Product; qty: number }[]; sum: ReturnType<typeof totals>; qtyOf: (slug: string) => number
+  lines: { product: Product; qty: number }[]; sum: ReturnType<typeof totals>; /** Hay tarifa desde 6 confirmada. */ adv: boolean; qtyOf: (slug: string) => number
   setQty: (slug: string, qty: number) => void; add: (p: Product, qty?: number, from?: Element | null) => void; clear: () => void
+  /** Mensaje que se abriría en WhatsApp: la demostración lo muestra en lugar de abrirlo. */ draft: string | null; setDraft: (t: string | null) => void
   cartOpen: boolean; setCartOpen: (v: boolean) => void; toasts: Toast[]; toast: (t: string, big?: boolean) => void
 }
 const Ctx = createContext<Store>(null!)
@@ -18,8 +19,8 @@ const KEY = 'muri-carrito-1', NEWS = 'muri-avisos-1', MAX_LINES = 60 // el mismo
 const seen = (p: Product) => [p.price_retail, p.price_wholesale, p.price_advanced, p.offer_price].join()
 const read = (): Line[] => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter(l => typeof l?.slug === 'string' && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1000) : [] } catch { return [] } }
 
-// La tienda aparece con su tipografía, así nada se corre después. Se pide junto con los datos y espera un segundo como mucho: si no llega, arranca con la letra de medidas parecidas.
-const font = typeof document === 'undefined' || !document.fonts ? null : Promise.race([Promise.all(['400', '800'].map(w => document.fonts.load(`${w} 16px "Manrope Variable"`))), new Promise(r => setTimeout(r, 1000))]).catch(() => { })
+// La tienda aparece con su tipografía, así nada se corre después. Se pide junto con los datos y espera un segundo como mucho. Si no llega, toda la visita usa la letra de espera: cambiarla después correría el contenido. La próxima visita ya la tiene guardada.
+const font = typeof document === 'undefined' || !document.fonts ? null : Promise.race([Promise.all(['400', '800'].map(w => document.fonts.load(`${w} 16px "Manrope Variable"`))).then(l => l.every(f => f.length)), new Promise<boolean>(r => setTimeout(() => r(false), 1000))]).catch(() => false).then(ready => { if (!ready) document.documentElement.classList.add('espera') })
 const readNews = (): string[] => { try { const v = JSON.parse(localStorage.getItem(NEWS) ?? '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 60) : [] } catch { return [] } }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -56,11 +57,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((text: string, big?: boolean) => { const id = Math.random(); setToasts(t => [...t.filter(x => !(big && x.big)).slice(-1), { id, text, big }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), big ? 4200 : 2800) }, [])
   const map = useMemo(() => new Map(data?.products.map(p => [p.slug, p])), [data])
   const lines = useMemo(() => raw.flatMap(l => { const product = map.get(l.slug); if (!product || !buyable(product)) return []; return [{ product, qty: product.stock == null ? l.qty : Math.min(l.qty, product.stock) }] }), [raw, map])
-  const sum = useMemo(() => totals(lines), [lines])
+  const adv = !!data && hasAdvanced(data.products), sum = useMemo(() => totals(lines, adv), [lines, adv])
+  const [draft, setDraft] = useState<string | null>(null)
   const prev = useRef<number | null>(null)
   useEffect(() => {
     if (!data) return
-    const t = tierFor(sum.units)
+    const t = sum.tier
     if (prev.current !== null && t > prev.current) toast(t === 3 ? '¡Desbloqueaste el máximo descuento mayorista!' : '¡Desbloqueaste el precio mayorista!', true)
     else if (prev.current !== null && t < prev.current && sum.units) toast(`Tu pedido volvió a la tarifa ${tierName(t).toLowerCase()}.`)
     prev.current = t
@@ -74,7 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setRaw(r => !q ? r.filter(l => l.slug !== slug) : r.some(l => l.slug === slug) ? r.map(l => l.slug === slug ? { ...l, qty: q } : l) : [...r, { slug, qty: q, seen: p && seen(p) }])
   }
   const qtyOf = (slug: string) => lines.find(l => l.product.slug === slug)?.qty ?? 0
-  return <Ctx.Provider value={{ ...data, reload, refresh, notices, dismiss: () => setNotices([]), lines, sum, qtyOf, setQty, clear: () => { setRaw([]); setNotices([]) }, cartOpen, setCartOpen, toasts, toast,
+  return <Ctx.Provider value={{ ...data, reload, refresh, notices, dismiss: () => setNotices([]), lines, sum, adv, draft, setDraft, qtyOf, setQty, clear: () => { setRaw([]); setNotices([]) }, cartOpen, setCartOpen, toasts, toast,
     add(p, qty = 1, from) { if (!buyable(p)) return; setQty(p.slug, qtyOf(p.slug) + qty); if (from) fly(from) } }}>{children}</Ctx.Provider>
 }
 /** La estrella del logo viaja en arco desde el botón hasta el carrito. */

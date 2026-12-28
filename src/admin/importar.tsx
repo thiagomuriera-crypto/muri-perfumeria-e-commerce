@@ -9,7 +9,7 @@ type Sheet = { sheet: string; data: Cell[][] }
 const day = () => new Date().toLocaleDateString('sv-SE'), show = (k: string, v: unknown) => v == null ? 'sin dato' : /price/.test(k) ? money(v as number) : v === true ? 'sí' : v === false ? 'no' : String(v)
 
 export function Import({ data, run, busy }: { data: Data; run: Run; busy: boolean }) {
-  const [sheets, setSheets] = useState<Sheet[] | null>(null), [at, setAt] = useState(0), [cols, setCols] = useState<Column[]>([]), [head, setHead] = useState(0), [file, setFile] = useState(''), [round, setRound] = useState(true), [offers, setOffers] = useState(false), [e, setE] = useState(''), [ask, setAsk] = useState(false), [undo, setUndo] = useState<Change[] | null>(null), [skipped, setSkipped] = useState<string[]>([]), [revert, setRevert] = useState(false)
+  const [sheets, setSheets] = useState<Sheet[] | null>(null), [at, setAt] = useState(0), [cols, setCols] = useState<Column[]>([]), [head, setHead] = useState(0), [file, setFile] = useState(''), [round, setRound] = useState(false), [offers, setOffers] = useState(false), [e, setE] = useState(''), [ask, setAsk] = useState(false), [undo, setUndo] = useState<Change[] | null>(null), [skipped, setSkipped] = useState<string[]>([]), [revert, setRevert] = useState(false)
   const [back, setBack] = useState<{ text: string; name: string } | null>(null), [withStock, setWithStock] = useState(false), [chosen, setChosen] = useState<string[]>([])
   const pick = (l: Sheet[], i: number) => { const h = readHeader(l[i].data); setAt(i); setHead(h.at); setCols(h.cols) }
   const reset = () => { setSheets(null); setBack(null); setOffers(false); setE(''); setSkipped([]); setChosen([]); setWithStock(false) }

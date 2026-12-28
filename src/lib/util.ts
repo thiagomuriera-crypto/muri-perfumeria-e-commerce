@@ -10,11 +10,13 @@ export function finder(q: string) {
 }
 export const slugify = (s: string) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 export const plural = (n: number) => `${n} ${n === 1 ? 'perfume' : 'perfumes'}`
+/** +54 9 11 1234 5678: para revisar el destino de un vistazo. */
+export const phoneText = (n: string) => { const d = n.replace(/\D/g, ''); return '+' + (/^549\d{10}$/.test(d) ? `54 9 ${d.slice(3, 5)} ${d.slice(5, 9)} ${d.slice(9)}` : d) }
 export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 /** Solo deja pasar enlaces http(s): evita que un enlace cargado en el panel ejecute código. */
 export const safeUrl = (u: string) => /^https?:\/\//i.test(u.trim()) ? u.trim() : ''
 export const asset = (u: string) => /^(https?:|data:image\/|blob:)/.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, '')
-export const availability = (p: Product) => p.price_retail == null ? { k: 'ask', t: 'Consultar precio' } : p.stock == null ? { k: 'tbc', t: 'Stock a confirmar' } : p.stock === 0 ? { k: 'out', t: 'Sin stock' } : p.stock <= 3 ? { k: 'low', t: p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades` } : { k: 'in', t: 'Disponible' }
+export const availability = (p: Product) => p.price_retail == null ? { k: 'ask', t: 'Consultar precio' } : p.stock == null ? { k: 'tbc', t: 'Disponibilidad a confirmar' } : p.stock === 0 ? { k: 'out', t: 'Sin stock' } : p.stock <= 3 ? { k: 'low', t: p.stock === 1 ? 'Última unidad' : `Últimas ${p.stock} unidades` } : { k: 'in', t: 'Disponible' }
 /** Recién llegados en el orden del panel; los que todavía no se ordenaron van al final. */
 export const newest = <T extends Pick<Product, 'slug' | 'is_new'>>(list: T[], order: string[] = []) => { const at = (p: T) => { const i = order.indexOf(p.slug); return i < 0 ? order.length : i }; return list.filter(p => p.is_new).sort((a, b) => at(a) - at(b)) }
 export const buyable = (p: Product) => p.active && p.price_retail != null && p.stock !== 0

@@ -12,12 +12,22 @@ select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, ' a ', 'retiro')$$, 'DATOS_INCOMPLETOS');
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'coordinar')$$, 'DATOS_INCOMPLETOS');
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'envio', '  ')$$, 'DATOS_INCOMPLETOS');
-select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'dia')$$, 'DATOS_INCOMPLETOS');
-select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, E' Ana\n  Paz ', 'dia', ' Lanús  Este ')->>'units'), '1', 'pedido con entrega en el día');
-reset role; select pg_temp.igual((select customer_name||'|'||delivery||'|'||place from orders order by number desc limit 1), 'Ana Paz|dia|Lanús Este', 'guarda los datos mínimos, prolijos'); set role anon;
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'moto', 'Lanús')$$, 'DATOS_INCOMPLETOS');
+-- lo que falta para cotizar: provincia conocida, código postal y preferencia válida
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'envio', 'Rosario', 'Santa Fe', '20')$$, 'DATOS_INCOMPLETOS');
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'envio', 'Rosario', 'Narnia', '2000')$$, 'DATOS_INCOMPLETOS');
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'envio', 'Rosario', 'Santa Fe', '2000', 'dron')$$, 'DATOS_INCOMPLETOS');
+select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'dia', 'Lanús', 'Buenos Aires')$$, 'DATOS_INCOMPLETOS');
+select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'envio', 'Rosario', 'Santa Fe', ' s2000 abc', 'sucursal');
+reset role; select pg_temp.igual((select concat_ws('|', place, province, zip, ship_to) from orders order by number desc limit 1), 'Rosario|Santa Fe|S2000ABC|sucursal', 'el envío nacional guarda solo lo necesario para cotizar'); set role anon;
+select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, E' Ana\n  Paz ', 'moto', ' Lanús  Este ', 'Buenos Aires', '9999')->>'units'), '1', 'pedido con motomensajería');
+reset role; select pg_temp.igual((select concat_ws('|', customer_name, delivery, place, province, zip) from orders order by number desc limit 1), 'Ana Paz|moto|Lanús Este|Buenos Aires', 'guarda los datos mínimos, prolijos'); set role anon;
 select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'retiro')->>'tier'), '1', 'escala minorista');
-select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1},{"slug":"lattafa-yara-moi","qty":1},{"slug":"lattafa-honor-glory","qty":1}]', gen_random_uuid(), 53600+49100+45700, 'Ana', 'retiro')->>'savings'), (63000+57800+53800-53600-49100-45700)::text, 'mezcla de 3 = mayorista');
-select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":2},{"slug":"lattafa-yara-moi","qty":4}]', 'aaaaaaaa-0000-0000-0000-000000000001', 50400*2+49100*4, 'Ana', 'retiro')->>'tier'), '3', '6 = avanzado (sin precio avanzado usa mayorista)');
+select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1},{"slug":"lattafa-yara-moi","qty":1},{"slug":"lattafa-honor-glory","qty":1}]', gen_random_uuid(), 53550+49088+45741, 'Ana', 'retiro')->>'savings'), (63000+57750+53813-53550-49088-45741)::text, 'mezcla de 3 = mayorista');
+reset role; update products set price_advanced=null; set role anon;
+select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":3},{"slug":"lattafa-yara-moi","qty":4}]', gen_random_uuid(), 53550*3+49088*4, 'Ana', 'retiro')->>'tier'), '2', 'sin precio desde 6 confirmado, 7 unidades van a mayorista');
+reset role; update products set price_advanced=50400 where slug='lattafa-khamrah'; set role anon;
+select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":2},{"slug":"lattafa-yara-moi","qty":4}]', 'aaaaaaaa-0000-0000-0000-000000000001', 50400*2+49088*4, 'Ana', 'retiro')->>'tier'), '3', '6 = avanzado (sin precio avanzado usa mayorista)');
 select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":2}]', 'aaaaaaaa-0000-0000-0000-000000000001', 1, 'Ana', 'retiro')->>'units'), '6', 'clave repetida devuelve el mismo pedido');
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1,"price":1}]', gen_random_uuid(), 1, 'Ana', 'retiro')$$, 'PRECIO_CAMBIO');
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":6}]', gen_random_uuid(), 1, 'Ana', 'retiro')$$, 'SIN_STOCK');
@@ -38,7 +48,7 @@ select save_products('[{"slug":"lattafa-yara-moi","was":{"stock":null},"set":{"s
 select set_order_status((select id from orders where units=6),'pendiente','confirmado'), set_order_status((select id from orders where units=6),'pendiente','confirmado');
 select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 3, 'descuenta una vez'); select pg_temp.igual((select stock from products where slug='lattafa-yara-moi'), 0, 'stock a cero');
 select set_order_status((select id from orders where units=6),'confirmado','cancelado'); select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 5, 'anular devuelve stock');
-select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"price_wholesale":53600},"set":{"price_wholesale":999999}}]')$$, 'precios_escalonados');
+select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"price_wholesale":53550},"set":{"price_wholesale":999999}}]')$$, 'precios_escalonados');
 select pg_temp.falla($$update orders set total=1$$, 'permission denied');
 -- ───────── Panel: guardar productos ─────────
 select pg_temp.falla($$update products set price_retail=1$$, 'permission denied');   -- ni siquiera el administrador escribe directo
@@ -74,8 +84,8 @@ select pg_temp.igual((select (orders_page('cancelado', 'KHÁMRAH')->>'total')::i
 select pg_temp.igual((select (orders_page(null, '%')->>'total')::int), 0, 'los comodines se buscan como texto');
 select pg_temp.igual((select (orders_page(null, 'x'' or 1=1--')->>'total')::int), 0, 'la búsqueda no ejecuta SQL');
 -- despublicar: no se compra y el pedido viejo no cambia
-select save_products('[{"slug":"lattafa-yara-moi","was":{"active":true,"price_retail":57800,"name":"Yara Moi"},"set":{"active":false,"price_retail":60000,"name":"Yara Moi Nuevo"}}]');
-select pg_temp.igual((select title||'|'||retail_price||'|'||unit_price from order_items i join orders o on o.id=i.order_id where o.units=6 and title like '%Yara%'), 'Lattafa Yara Moi|57800|49100', 'el pedido conserva nombre y precios');
+select save_products('[{"slug":"lattafa-yara-moi","was":{"active":true,"price_retail":57750,"name":"Yara Moi"},"set":{"active":false,"price_retail":60000,"name":"Yara Moi Nuevo"}}]');
+select pg_temp.igual((select title||'|'||retail_price||'|'||unit_price from order_items i join orders o on o.id=i.order_id where o.units=6 and title like '%Yara%'), 'Lattafa Yara Moi|57750|49088', 'el pedido conserva nombre y precios');
 -- contenido público
 select pg_temp.falla($$insert into site_content values ('banners','[{"title":"x","image":"img/a.webp","buttons":[{"label":"x","to":"javascript:alert(1)"}]}]')$$, 'CONTENIDO_INVALIDO');
 select pg_temp.falla($$insert into site_content values ('home','{"media":[{"image":"img/a.webp","url":"javascript:alert(1)"}]}')$$, 'CONTENIDO_INVALIDO');

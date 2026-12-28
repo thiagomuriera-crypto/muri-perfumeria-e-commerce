@@ -31,20 +31,19 @@ export function Money({ v }: { v: number }) {
   }, [v])
   return <span className="num">{money(n)}</span>
 }
-export const Pending = ({ children, className = '' }: { children: ReactNode; className?: string }) => IS_DEMO ? <div className={'pending ' + className}><Star /><span>{children}</span></div> : null
 export function WaButton({ text, children, className = 'btn' }: { text: string; children: ReactNode; className?: string }) {
   const wa = useWa()
   return wa.on ? <a className={className} {...wa.to(text)}><WaIcon />{children}</a> : null
 }
-/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración se abre sin destinatario y se avisa. */
+/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración nunca se abre: se muestran el destino y el mensaje. */
 export function useWa() {
-  const { content, toast } = useStore(), ok = waOk(content.settings.whatsapp)
-  return { ok, on: ok || IS_DEMO, to: (text: string) => ({ href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer', onClick: ok ? undefined : () => toast('Demostración: WhatsApp se abre sin destinatario.') }) }
+  const { content, setDraft } = useStore(), ok = waOk(content.settings.whatsapp)
+  return { ok, on: ok || IS_DEMO, to: (text: string): React.AnchorHTMLAttributes<HTMLAnchorElement> => IS_DEMO ? { href: '#whatsapp', role: 'button', onClick: e => { e.preventDefault(); setDraft(text) } } : { href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer' } }
 }
 const FLASK = 12
 export const flask = (p: Product) => { let h = 11228; for (const c of p.slug) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `img/frasco-${String(((h ^ (h >>> 15)) >>> 0) % FLASK + 1).padStart(2, '0')}.webp` }
 export const photo = (p: Product) => p.images[0] ?? flask(p)
-export const Photo = ({ p, src, eager }: { p: Product; src?: string; eager?: boolean }) => <><img src={asset(src ?? photo(p))} alt={realPhoto(p) ? title(p) : `Imagen ilustrativa, no es el envase de ${title(p)}`} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" />{!realPhoto(p) && <small className="illus">Imagen ilustrativa</small>}</>
+export const Photo = ({ p, src, eager }: { p: Product; src?: string; eager?: boolean }) => <><img className={realPhoto(p) ? 'real' : undefined} src={asset(src ?? photo(p))} alt={realPhoto(p) ? title(p) : `Imagen ilustrativa, no es el envase de ${title(p)}`} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" />{!realPhoto(p) && <small className="illus">Imagen ilustrativa</small>}</>
 
 export function Qty({ value, onChange, max, label }: { value: number; onChange: (n: number) => void; max?: number | null; label: string }) {
   const [blank, setBlank] = useState(false) // vaciar el campo para escribir otro número no quita el perfume
@@ -56,7 +55,7 @@ export function Avail({ p }: { p: Product }) { const a = availability(p); return
 export const Consult = ({ p }: { p: Product }) => useWa().on ? <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}>Consultar</WaButton> : <Link className="btn ghost small" to={`/producto/${p.slug}`}>Ver ficha</Link>
 
 export function Card({ p }: { p: Product }) {
-  const { add, qtyOf, setQty, sum } = useStore(), q = qtyOf(p.slug), now = unitPrice(p, sum.tier), w = unitPrice(p, 2), a = unitPrice(p, 3)
+  const { add, qtyOf, setQty, sum } = useStore(), q = qtyOf(p.slug), now = unitPrice(p, sum.tier), w = unitPrice(p, 2), a = p.price_advanced == null ? null : unitPrice(p, 3)
   const meta = [p.concentration, p.ml && `${p.ml} ml`].filter(Boolean).join(' · ')
   return <article className={p.stock === 0 ? 'card gone' : 'card'}>
     <Link to={`/producto/${p.slug}`} className="card-img" tabIndex={-1} aria-hidden="true"><Photo p={p} />{p.offer_price ? <b className="tag">Oferta</b> : p.is_new ? <b className="tag soft">Nuevo</b> : null}</Link>
@@ -65,7 +64,7 @@ export function Card({ p }: { p: Product }) {
       {now == null ? <p className="price ask">Consultar precio</p> : <>
         <p className="price"><Money v={now} />{now < p.price_retail! && <s>{money(p.price_retail!)}</s>}</p>
         <p className={now < p.price_retail! ? 'price-note save' : 'price-note'}>{now < p.price_retail! ? <>Ahorrás {money(p.price_retail! - now)}<i> c/u</i></> : 'Precio por unidad'}</p>
-        <dl className="mini"><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd>{money(w!)}</dd></div><div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd>{money(a!)}</dd></div></dl></>}
+        <dl className={a == null ? 'mini one' : 'mini'}><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd>{money(w!)}</dd></div>{a != null && <div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd>{money(a)}</dd></div>}</dl></>}
       <Avail p={p} />
       {!buyable(p) ? <Consult p={p} />
         : q ? <Qty value={q} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} />
@@ -83,13 +82,13 @@ export function Rail({ children, label, className = '' }: { children: ReactNode;
 /** El arco del logo como barra de progreso: la estrella avanza hacia cada beneficio. */
 const ARC = 'M14 92C70 8 226 -6 306 92'
 export function TierArc({ units, note = true }: { units: number; note?: boolean }) {
-  const f = Math.min(units, 6) / 6 * 100, t = tierFor(units)
-  return <div className="arc" role="progressbar" aria-label="Progreso hacia el próximo beneficio" aria-valuemin={0} aria-valuemax={6} aria-valuenow={Math.min(units, 6)} aria-valuetext={nextStep(units)}>
+  const { adv } = useStore(), f = Math.min(units, 6) / 6 * 100, t = tierFor(units, adv), next = nextStep(units, adv)
+  return <div className="arc" role="progressbar" aria-label="Progreso hacia el próximo beneficio" aria-valuemin={0} aria-valuemax={6} aria-valuenow={Math.min(units, 6)} aria-valuetext={next}>
     <svg viewBox="0 0 320 112" aria-hidden="true"><path className="arc-bg" d={ARC} pathLength={100} /><path className="arc-fg" d={ARC} pathLength={100} style={{ strokeDasharray: `${f} 200` }} />
       {[50, 100].map((x, i) => <circle key={x} r="5" className={t >= i + 2 ? 'dot on' : 'dot'} style={{ offsetPath: `path("${ARC}")`, offsetDistance: x + '%' }} />)}
       <path className="arc-star" d="M0-15Q1-1 15 0Q1 1 0 15Q-1 1-15 0Q-1-1 0-15Z" style={{ offsetPath: `path("${ARC}")`, offsetDistance: f + '%', offsetRotate: '0deg' }} /></svg>
-    <div className="arc-legend">{TIERS.map(x => <span key={x.tier} className={t === x.tier && units ? 'on' : ''}><b>{x.tier === 1 ? '1 a 2' : x.tier === 2 ? '3 a 5' : '6 o más'}</b>{x.name}</span>)}</div>
-    {note && <div className="arc-note" aria-live="polite">{t === 2 && <strong key={t}><Star />¡Desbloqueaste el precio mayorista!</strong>}<p>{nextStep(units)}</p></div>}</div>
+    <div className="arc-legend">{TIERS.map(x => <span key={x.tier} className={t === x.tier && units ? 'on' : ''}><b>{x.tier === 1 ? '1 a 2' : x.tier === 2 ? adv ? '3 a 5' : 'Desde 3' : '6 o más'}</b>{x.tier === 3 && !adv ? 'A confirmar' : x.name}</span>)}</div>
+    {note && <div className="arc-note" aria-live="polite">{t === 2 && <strong key={t}><Star />¡Desbloqueaste el precio mayorista!</strong>}<p>{next}</p></div>}</div>
 }
 export function useDialog(open: boolean, close: () => void) {
   const ref = useRef<HTMLDialogElement>(null)

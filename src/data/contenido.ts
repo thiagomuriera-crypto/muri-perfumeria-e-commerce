@@ -1,21 +1,21 @@
 // Contenido inicial. Los datos que MURI todavía no pasó quedan vacíos a propósito: nada se inventa.
 import type { Content } from '../lib/types.ts'
 export const CONTENT: Content = {
-  settings: { whatsapp: '', instagram_url: '', mercadolibre_url: '', ml_sales: '', ml_reputation: '', ml_confirmed: false, bar: ['Precio mayorista desde 3 perfumes combinados', 'Envíos a todo el país', 'Perfumes originales'],
-    shipping_text: 'Despachamos a todas las provincias. Coordinamos el transporte y el costo según tu localidad.', sameday_text: 'Dependen de tu zona. Escribinos tu barrio y te confirmamos si tenemos cobertura.', pickup_text: 'Retirás en nuestro depósito de Remedios de Escalada, con día y horario acordados antes.', map_query: 'Remedios de Escalada, Lanús, Buenos Aires' },
+  settings: { whatsapp: '', instagram_url: '', mercadolibre_url: '', ml_sales: '', ml_reputation: '', ml_confirmed: false, bar: ['Precio mayorista desde 3 perfumes combinados', 'Envíos nacionales a cotizar', 'Perfumes originales'],
+    carrier: '', carrier_ok: false, shipping_text: 'Lo cotizamos según los perfumes, tu localidad y el transportista. El costo no está incluido en el precio.', sameday_text: 'Decinos tu barrio o localidad y la cotizamos en el momento, según la zona y la disponibilidad.', pickup_text: 'Retirás en nuestro depósito. El día, el horario y la dirección exacta los coordinamos por WhatsApp.', map_query: 'Remedios de Escalada, Lanús, Buenos Aires' },
   banners: [
     { title: 'Tu próxima fragancia está acá.', text: 'Perfumes árabes y de diseñador originales. Comprá por unidad o accedé a mejores precios desde 3 perfumes.', image: 'img/hero-1.webp', image_mobile: 'img/hero-1-m.webp', dark: true, buttons: [{ label: 'Ver perfumes', to: '/catalogo' }, { label: 'Comprá por mayor', to: '/#mayorista' }] },
     { title: 'Cuantos más perfumes llevás, menos pagás.', text: 'Combiná libremente modelos y marcas. Con 3 perfumes, todo tu pedido pasa a precio mayorista.', image: 'img/hero-2.webp', image_mobile: 'img/hero-2-m.webp', dark: false, extra: 'escala', buttons: [{ label: 'Armá tu pedido', to: '/catalogo' }] },
     { title: 'Recién llegados a MURI.', text: 'Descubrí los nuevos ingresos y sumá una fragancia distinta a tu colección.', image: 'img/hero-3.webp', image_mobile: 'img/hero-3-m.webp', dark: false, extra: 'nuevos', buttons: [{ label: 'Ver nuevos ingresos', to: '/catalogo?ver=nuevos' }] }],
   faqs: [
     { q: '¿Los perfumes son originales?', a: 'Sí. Vendemos únicamente perfumes originales, árabes y de diseñador.' },
-    { q: '¿Cómo accedo al precio mayorista?', a: 'Se aplica solo, según el total de perfumes del pedido: 1 o 2 van a precio minorista; de 3 a 5, a mayorista; con 6 o más, a mayorista avanzado. No hace falta ser revendedor.' },
+    { q: '¿Cómo accedo al precio mayorista?', a: 'Se aplica solo, según el total de perfumes del pedido: 1 o 2 van a precio minorista; desde 3, a mayorista. No hace falta ser revendedor. Si vas a llevar 6 o más, consultanos.' },
     { q: '¿Puedo mezclar marcas y modelos?', a: 'Sí. Dos perfumes de una marca y uno de otra suman 3, y los tres pasan a precio mayorista.' },
-    { q: '¿Cómo sé si hay stock?', a: 'Cada perfume muestra su estado. "Stock a confirmar" quiere decir que lo podés pedir y verificamos si está antes de cerrar la venta. Si dice "Sin stock", no se puede agregar al carrito.' },
+    { q: '¿Cómo sé si hay stock?', a: 'Cada perfume muestra su estado. "Disponibilidad a confirmar" quiere decir que lo podés pedir y verificamos si está antes de cerrar la venta. Si dice "Sin stock", no se puede agregar al carrito.' },
     { q: '¿Cómo hago el pedido?', a: 'Sumás los perfumes al carrito y tocás "Finalizar pedido por WhatsApp". Se arma un mensaje con el detalle y el total para que nos lo envíes. El pedido queda confirmado cuando te respondemos y verificamos la disponibilidad.' },
     { q: '¿Cómo pago?', a: 'En la página no se cobra nada. El pago y la entrega se coordinan por WhatsApp, después de confirmar la disponibilidad.' },
-    { q: '¿Hacen envíos? ¿Cuánto cuestan?', a: 'Enviamos a todo el país. El transporte y el costo se coordinan según tu localidad antes de confirmar. La entrega en el día es solo si te confirmamos cobertura en tu zona.' },
-    { q: '¿Puedo retirar en persona?', a: 'Sí, en Remedios de Escalada, Zona Sur, siempre con coordinación previa. La dirección exacta y el horario se acuerdan por WhatsApp.' }],
+    { q: '¿Hacen envíos? ¿Cuánto cuestan?', a: 'Sí, y se cotizan aparte: el costo no está incluido en el total. El envío nacional depende de los perfumes, tu localidad y el transportista. La motomensajería la cotizamos en el momento, según tu zona y la disponibilidad.' },
+    { q: '¿Puedo retirar en persona?', a: 'Sí, en nuestro depósito de Remedios de Escalada, Zona Sur. El día, el horario y la dirección exacta se coordinan por WhatsApp.' }],
   testimonials: [],
   stats: [{ value: '+2 años', label: 'vendiendo perfumes originales' }],
   home: { wholesale_title: 'Armá tu combinación. El precio baja solo.', wholesale_text: 'No hace falta repetir modelo ni ser revendedor: cuenta el total de perfumes de tu pedido.',
@@ -23,10 +23,4 @@ export const CONTENT: Content = {
     about_title: 'Detrás de MURI está Thiago.', about_text: 'Vendemos perfumes árabes y de diseñador, y Thiago te asesora personalmente para que elijas con tranquilidad, compres uno o armes un pedido por mayor.',
     about_points: ['Solo perfumes originales', 'Te decimos qué hay y qué no antes de coordinar el pago', 'Coordinamos el pago y la entrega por WhatsApp'], media: [],
     founder_photo: '', business_photo: '', instagram_title: 'Aprendé de perfumes con nosotros', instagram_text: 'Novedades, comparaciones y consejos para elegir y usar mejor tus fragancias.', instagram_images: [], new_order: [] }
-}
-/** Marcas provisorias, solo para el modo demostración. */
-export const DEMO = {
-  advancedDiscount: .20,
-  bestseller: ['lattafa-khamrah', 'afnan-9pm', 'lattafa-yara-moi', 'lattafa-honor-glory', 'rasasi-hawas-ice', 'lattafa-asad-bourbon', 'lattafa-eclaire', 'calvin-klein-ck-one'],
-  is_new: ['french-avenue-liquid-brun', 'french-avenue-vulcan-feu', 'afnan-9pm-night-out', 'riiffs-momento', 'armaf-club-de-nuit-maleka', 'lattafa-badee-al-oud-noble-blush']
 }

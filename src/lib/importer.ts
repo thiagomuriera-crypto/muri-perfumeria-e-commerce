@@ -43,7 +43,7 @@ export function plan(rows: Row[], current: Product[], round: boolean, categories
   const update: Item[] = [], create: Item[] = [], issues: string[] = [], groups = new Map<string, Row[]>(), omitted: number[] = [], same: number[] = [], notes: string[] = []
   const skip = (g: Row[], why: string) => { omitted.push(...g.map(x => x.line)); issues.push(`${g.length > 1 ? 'Filas' : 'Fila'} ${g.map(x => x.line).join(' y ')}, ${g[0].name || g[0].id || 'sin nombre'}: ${why}`) }
   const brands = [...new Set(current.map(p => p.brand).filter(Boolean))].sort((a, b) => b.length - a.length), cats = categories?.map(c => c.slug)
-  const money = (n?: number) => n == null || n === 0 ? undefined : round ? Math.round(n / 100) * 100 : n
+  const money = (n?: number) => n == null || n === 0 ? undefined : round ? Math.round(n / 100) * 100 : Math.round(n) // sin redondeo solo se quitan los centavos
   // Un precio que ya es el redondeo del valor de la planilla se deja como está (47.250 no pasa de 47.200 a 47.300).
   const keep = (n: number | undefined, now?: number | null) => round && n && now && now % 100 === 0 && Math.abs(now - n) <= 50 ? now : money(n)
   const find = (r: Row) => r.id ? current.find(p => p.slug === r.id) : current.find(p => p.import_key === slugify(r.name)) ?? current.find(p => p.slug === slugify(r.name)) ?? current.find(p => slugify(title(p)) === slugify(r.name))

@@ -41,7 +41,7 @@ test('importador: errores por fila, repetidos y cambios a la vista', () => {
   const eq = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', ''], ['Lattafa Khamrah', 64000, '', '']]), all, false, cats); assert.deepEqual([eq.update.length, eq.omitted], [0, [2, 3]], 'ni siquiera las idénticas se eligen solas')
   const half = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', ''], ['Lattafa Khamrah', 'x', '', '']]), all, false, cats); assert.deepEqual([half.update.length, half.omitted], [0, [2, 3]], 'la fila buena no desaparece sin aviso')
   const odd = plan(parseRows([H, ['Lattafa Khamrah', 0, '', 2], ['Afnan 9PM', 20000, 15000, '']]), all, false, cats).notes.join('\n'); assert.match(odd, /Khamrah: un precio en 0 no se usa/); assert.match(odd, /9PM: el precio minorista baja \d+ %.*precio de venta/)
-  assert.equal(plan(parseRows([H, ['Lattafa Khamrah', 63000, 53600, '']]), all, false, cats).unchanged, 1)
+  assert.equal(plan(parseRows([H, ['Lattafa Khamrah', 63000, 53550, '']]), all, false, cats).unchanged, 1)
 })
 test('importador: las columnas privadas no se leen ni se pueden elegir', () => {
   const rows = [['Producto', 'Costo USD', 'Ganancia', 'Proveedor', 'Teléfono cliente', 'PVP'], ['Lattafa Khamrah', 7.77, 888, 'Secreto', '11 5555 5555', 64000]], h = readHeader(rows)
@@ -68,7 +68,7 @@ test('el contenido no admite enlaces ni imágenes peligrosos', () => {
   const b = CONTENT.banners[0]; for (const to of ['javascript:alert(1)', '//malo.example', 'https://malo.example', '/\\malo.example', '']) assert.match(contentError('banners', [{ ...b, buttons: [{ label: 'x', to }] }]), /enlace interno/)
   assert.match(contentError('banners', [{ ...b, image: 'https://malo.example/x.png' }]), /imagen/); assert.match(contentError('home', { ...CONTENT.home, founder_photo: 'javascript:1' }), /imagen/); assert.match(contentError('faqs', [{ q: 'a', a: '' }]), /respuesta/)
 })
-test('el nombre no puede disfrazar el mensaje', () => assert.equal(cleanInfo({ name: 'Ana\u202e\u200b\n\nTotal: $1', delivery: 'retiro', place: '' }).name, 'Ana Total: $1'))
+test('el nombre no puede disfrazar el mensaje', () => assert.equal(cleanInfo({ name: 'Ana\u202e\u200b\n\nTotal: $1', delivery: 'retiro', place: '', province: '', zip: '', ship_to: '' }).name, 'Ana Total: $1'))
 test('redondear no mueve un precio que ya estaba redondeado', () => { const p = plan(parseRows([H, ['Lattafa Khamrah', 63050, '', ''], ['Lattafa Yara Moi', 57851, '', '']]), all, true, cats); assert.deepEqual([p.unchanged, p.update.map(x => x.p.price_retail)], [1, [57900]]) })
 test('deshacer no pisa lo que cambió después de importar', () => {
   const nu = creation(mk({ slug: 'marca-nueva', import_key: 'marca-nueva', name: 'Nueva', price_retail: 100 })), done = [diff(K, { ...K, price_retail: 64000, stock: 9 })!, nu], after = applyChanges(all, done, cs, none), sold = after.map(p => p.slug === K.slug ? { ...p, stock: 7 } : p)

@@ -75,8 +75,9 @@ create table public.orders (
   request_key uuid not null unique,          -- evita pedidos duplicados por doble clic o reintento
   status text not null default 'pendiente' check (status in ('pendiente','confirmado','cancelado')),
   customer_name text check (length(customer_name) <= 80),
-  delivery text not null check (delivery in ('envio','retiro','dia')),
+  delivery text not null check (delivery in ('retiro','moto','envio')),
   place text check (length(place) <= 80),    -- solo localidad o barrio; la dirección se pasa por WhatsApp
+  province text check (length(province) <= 40), zip text check (length(zip) <= 8), ship_to text check (ship_to in ('domicilio','sucursal')),   -- lo justo para cotizar
   tier smallint not null check (tier in (1,2,3)),
   units int not null check (units > 0),
   retail_total int not null, total int not null, savings int not null,
@@ -177,6 +178,7 @@ create policy admin_leer on public.stock_movements for select to authenticated u
 
 -- ───────── Precios ─────────
 -- Escala según el TOTAL de perfumes del pedido: 1-2 minorista, 3-5 mayorista, 6+ mayorista avanzado.
+-- Mientras ningún perfume publicado tenga precio desde 6, create_order aplica el mayorista también desde 6.
 create function public.tier_for(units int) returns int language sql immutable set search_path = '' as $$
   select case when units >= 6 then 3 when units >= 3 then 2 else 1 end
 $$;
@@ -190,10 +192,13 @@ $$;
 
 -- ───────── Crear pedido (público) ─────────
 -- items: [{"slug":"...","qty":1}]. Ignora cualquier precio que mande el navegador; p_expected solo sirve para avisar si cambió.
-create function public.create_order(p_items jsonb, p_key uuid, p_expected int, p_name text default null, p_delivery text default null, p_place text default null)
+create function public.create_order(p_items jsonb, p_key uuid, p_expected int, p_name text default null, p_delivery text default null, p_place text default null,
+  p_province text default null, p_zip text default null, p_ship_to text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_units int; v_lines int; v_found int; v_tier int; v_retail int; v_total int; v_order public.orders; v_bad text;
   v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 80); v_place text := left(trim(regexp_replace(coalesce(p_place, ''), '\s+', ' ', 'g')), 80);
+  v_zip text := upper(regexp_replace(coalesce(p_zip, ''), '\s', '', 'g')); v_ship text := nullif(p_ship_to, '');
+  v_provinces constant text[] := array['Ciudad Autónoma de Buenos Aires','Buenos Aires','Catamarca','Chaco','Chubut','Córdoba','Corrientes','Entre Ríos','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','Neuquén','Río Negro','Salta','San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','Tucumán'];
   v_head jsonb := nullif(current_setting('request.headers', true), '')::jsonb; v_from text;
   v_hidden constant text := '[\u0001-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]';   -- caracteres invisibles que alterarían el mensaje
 begin
@@ -204,7 +209,9 @@ begin
     if exists (select 1 from jsonb_array_elements(p_items) i where jsonb_typeof(i) <> 'object' or coalesce(i->>'slug','') = '' or coalesce(i->>'qty','') !~ '^[1-9][0-9]{0,2}$')
       then raise exception 'PEDIDO_INVALIDO'; end if;
     -- mismas reglas que src/lib/checkout.ts
-    if length(v_name) < 2 or p_delivery is null or p_delivery not in ('envio','retiro','dia') or (p_delivery <> 'retiro' and length(v_place) < 3) then raise exception 'DATOS_INCOMPLETOS'; end if;
+    if length(v_name) < 2 or p_delivery is null or p_delivery not in ('retiro','moto','envio')
+      or (p_delivery <> 'retiro' and (length(v_place) < 3 or p_province is null or p_province <> all (v_provinces)))
+      or (p_delivery = 'envio' and (v_zip !~ '^([A-Z][0-9]{4}[A-Z]{3}|[0-9]{4})$' or coalesce(v_ship, 'domicilio') not in ('domicilio','sucursal'))) then raise exception 'DATOS_INCOMPLETOS'; end if;
     if not exists (select 1 from public.site_content where key = 'settings' and length(regexp_replace(coalesce(value->>'whatsapp', ''), '\D', '', 'g')) between 10 and 15) then raise exception 'SIN_DESTINATARIO'; end if;
     -- freno contra abuso: 8 pedidos por origen cada 10 minutos y 30 por minuto en total.
     -- El origen solo se toma del encabezado que pone Cloudflare delante de Supabase. x-forwarded-for lo puede inventar cualquiera, así que no se usa.
@@ -225,11 +232,13 @@ begin
     if v_bad is not null then raise exception 'SIN_STOCK: %', v_bad; end if;
 
     v_tier := public.tier_for(v_units);
+    if v_tier = 3 and not exists (select 1 from public.products where active and price_advanced is not null) then v_tier := 2; end if;   -- precio desde 6 a confirmar
     select sum(p.price_retail * l.qty), sum(public.unit_price(p, v_tier) * l.qty) into v_retail, v_total from pg_temp._lineas l join public.products p using (slug);
     if p_expected is distinct from v_total then raise exception 'PRECIO_CAMBIO'; end if;
 
-    insert into public.orders (request_key, customer_name, delivery, place, tier, units, retail_total, total, savings)
-      values (p_key, v_name, p_delivery, case when p_delivery <> 'retiro' then v_place end, v_tier, v_units, v_retail, v_total, v_retail - v_total)
+    insert into public.orders (request_key, customer_name, delivery, place, province, zip, ship_to, tier, units, retail_total, total, savings)
+      values (p_key, v_name, p_delivery, case when p_delivery <> 'retiro' then v_place end, case when p_delivery <> 'retiro' then p_province end,
+        case when p_delivery = 'envio' then v_zip end, case when p_delivery = 'envio' then v_ship end, v_tier, v_units, v_retail, v_total, v_retail - v_total)
       on conflict (request_key) do nothing returning * into v_order;
     if v_order.id is null then select * into v_order from public.orders where request_key = p_key;
     else
@@ -284,10 +293,10 @@ begin
   if not public.is_admin() then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   with f as materialized (
     select o.* from public.orders o where (p_status is null or o.status = p_status)
-      and (v_q = '' or o.number::text = v_q or strpos(public.plain(o.customer_name || ' ' || coalesce(o.place, '')), v_q) > 0
+      and (v_q = '' or o.number::text = v_q or strpos(public.plain(o.customer_name || ' ' || coalesce(o.place, '') || ' ' || coalesce(o.province, '')), v_q) > 0
         or exists (select 1 from public.order_items i where i.order_id = o.id and strpos(public.plain(i.title), v_q) > 0))),
   page as (select * from f where p_before is null or number < p_before order by number desc limit least(greatest(coalesce(p_limit, 50), 1), 100))
-  select (select count(*) from f), coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'number', p.number, 'status', p.status, 'customer_name', p.customer_name, 'delivery', p.delivery, 'place', p.place, 'tier', p.tier, 'units', p.units,
+  select (select count(*) from f), coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'number', p.number, 'status', p.status, 'customer_name', p.customer_name, 'delivery', p.delivery, 'place', p.place, 'province', p.province, 'zip', p.zip, 'ship_to', p.ship_to, 'tier', p.tier, 'units', p.units,
       'retail_total', p.retail_total, 'total', p.total, 'savings', p.savings, 'created_at', p.created_at, 'confirmed_at', p.confirmed_at,
       'items', (select jsonb_agg(jsonb_build_object('title', i.title, 'qty', i.qty, 'unit_price', i.unit_price, 'retail_price', i.retail_price, 'slug', pr.slug) order by i.id) from public.order_items i join public.products pr on pr.id = i.product_id where i.order_id = p.id),
       'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.created_at) order by e.id), '[]') from public.order_events e where e.order_id = p.id)) order by p.number desc), '[]')
@@ -342,8 +351,8 @@ begin
   return v_count;
 end $$;
 
-revoke all on function public.create_order(jsonb, uuid, int, text, text, text), public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.plain(text), public.touch(), public.check_content(), public.image_ok(text), public.images_ok(text[]), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
-grant execute on function public.create_order(jsonb, uuid, int, text, text, text) to anon, authenticated;
+revoke all on function public.create_order(jsonb, uuid, int, text, text, text, text, text, text), public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.plain(text), public.touch(), public.check_content(), public.image_ok(text), public.images_ok(text[]), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
+grant execute on function public.create_order(jsonb, uuid, int, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.image_ok(text) to authenticated;
 
 -- ───────── Imágenes ─────────

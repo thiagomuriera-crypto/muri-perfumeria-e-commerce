@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ZONE, contentError, waOk, zone } from '../src/lib/content.ts'
@@ -17,3 +19,11 @@ test('Mercado Libre exige confirmar los datos y enlaces completos', () => {
 test('un testimonio necesita permiso y no lleva datos privados', () => {
   const t = { name: 'Prueba', text: 'Texto de prueba', image: '', source: '', ok: true }; assert.equal(contentError('testimonials', [t]), ''); assert.match(contentError('testimonials', [{ ...t, ok: false }]), /permiso/); assert.match(contentError('testimonials', [{ ...t, text: 'Escribime al 11 0000-0000' }]), /teléfonos/); assert.match(contentError('testimonials', [{ ...t, text: '' }]), /falta/)
 })
+
+test('ningún teléfono real queda en el repositorio', () => {
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\n').filter(f => f && existsSync(f) && !/\.(webp|png|jpg|svg|woff2?|ico)$|package-lock/.test(f)), hits: string[] = []
+  // Celulares argentinos con código de país, con o sin separadores. Solo se aceptan números de ejemplo con ceros.
+  for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/54[\s-]?9[\s-]?\d{2,4}[\s-]?\d{3,4}[\s-]?\d{4}/g)) if (!/0{6,8}$|12345678$/.test(m[0].replace(/\D/g, ''))) hits.push(f)
+  assert.deepEqual(hits, [])
+})
+test('el transportista exige confirmar que acepta perfumes con alcohol', () => { const s = { ...CONTENT.settings, carrier: 'Transporte de prueba' }; assert.match(contentError('settings', s), /acepta perfumes con alcohol/); assert.equal(contentError('settings', { ...s, carrier_ok: true }), ''); assert.doesNotMatch(JSON.stringify(CONTENT), /Correo Argentino/i) })

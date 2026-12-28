@@ -1,7 +1,7 @@
 """Genera src/data/catalogo.json y supabase/seed.sql desde el Excel de costos.
 Solo salen nombre, precios de venta y stock: los COSTOS nunca se copian al proyecto.
 Uso: python tools/catalogo_desde_excel.py <excel.xlsx>"""
-import sys, re, json, unicodedata, openpyxl, os
+import sys, re, json, math, unicodedata, openpyxl, os
 R = os.path.join(os.path.dirname(__file__), '..')
 rows = list(openpyxl.load_workbook(sys.argv[1], data_only=True)['PRODUCTOS'].iter_rows(min_row=6, values_only=True))
 BRANDS = ['Maison Alhambra','French Avenue','Al Haramain','Jo Milano','Calvin Klein','Lattafa','Armaf','Afnan','Rayhaan','Rasasi','Zimaya','Montale','Bharara']
@@ -9,7 +9,7 @@ ALIAS = {'Hawas ice':('Rasasi','Hawas Ice'),'Riffiss momento':('Riiffs','Momento
          'Afnan 9pm night out':('Afnan','9PM Night Out'),'Armaf Club de nuit sillage':('Armaf','Club de Nuit Sillage'),'Lattafa Qaed al fursan 90ml':('Lattafa','Qaed Al Fursan')}
 DIS = {'Calvin Klein','Montale','Jo Milano'}
 def norm(s): return re.sub(r'[^a-z0-9]+','-',unicodedata.normalize('NFD',s.lower()).encode('ascii','ignore').decode()).strip('-')
-def money(v): return None if v in (None,'') else int(round(v/100)*100)   # redondeo a $100
+def money(v): return None if v in (None,'',0) else math.floor(v+.5)   # sin redondear a cien: solo los centavos, al peso más cercano
 N = json.load(open(os.path.join(R,'tools/fichas_verificadas.json')))
 out, seen, dup = [], set(), []
 for i, r in enumerate(rows, 6):
@@ -28,6 +28,10 @@ for i, r in enumerate(rows, 6):
         price_retail=money(r[6]), price_wholesale=money(r[7]), price_advanced=None, offer_price=None, stock=int(r[10]) if r[10] not in (None,'') else None,
         active=True, featured=False, is_new=False, bestseller=False, images=[])
     out.append(p)
+# Una fila repetida con otro precio no se elige sola: queda sin precio hasta que el dueño la aclare.
+for _, raw, _ in dup:
+    for p in out:
+        if p['import_key'] == norm(raw): p['price_retail'] = p['price_wholesale'] = None
 miss = set(N)-{p['slug'] for p in out}; assert not miss, miss
 assert len({p['slug'] for p in out}) == len(out)
 json.dump(out, open(os.path.join(R,'src/data/catalogo.json'),'w'), ensure_ascii=False, indent=1)
