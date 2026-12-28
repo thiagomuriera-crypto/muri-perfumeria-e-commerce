@@ -1,6 +1,6 @@
 # MURI: estado del proyecto
 
-Documento de continuidad. No contiene datos privados, claves ni costos. Última actualización: 27/12/2026.
+Documento de continuidad. No contiene datos privados, claves ni costos. Última actualización: 28/12/2026.
 El objetivo actual es una **versión candidata para revisión**. No está publicada ni conectada a ningún servicio.
 
 ## Etapas
@@ -13,8 +13,8 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 | Confianza, envíos, zona, preguntas y pie | aprobada (textos ajustados en la etapa siguiente) | `a39d702` |
 | Catálogo y fichas | aprobada | `626f172` |
 | Carrito y pedido por WhatsApp | aprobada | `207bab5` |
-| Panel, persistencia y seguridad | en revisión | misma rama y PR 1 |
-| Auditoría final integral | pendiente | |
+| Panel, persistencia y seguridad | aprobada (correcciones en la auditoría) | `8bc5eb8` |
+| Auditoría final integral | hecha, en revisión | misma rama y PR 1 |
 
 ## Reglas que no se tocan sin el dueño
 - Precios, escala por total de unidades (1-2, 3-5, 6+), márgenes y stock.
@@ -53,9 +53,9 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Ofertas:** exigen confirmar que son reales y están vigentes.
 - **Eliminar o despublicar:** un perfume que figura en un pedido no se elimina. Despublicado no se ve ni se compra, y conserva su historial.
 - **Dos pantallas a la vez:** cada cambio manda el valor que se veía. Si otro lo modificó (por ejemplo, una venta), se rechaza, se muestran los datos nuevos y se conserva el resto de lo escrito.
-- **Importar:** columnas a elección, vista previa con antes y después, errores por fila, confirmación y botón para deshacer. Las filas repetidas con datos distintos no se importan. Las columnas de costos, ganancias, proveedores o clientes quedan bloqueadas y no se muestran.
-- **Respaldo:** se descarga y recupera desde el panel. No incluye costos, pedidos ni clientes. El stock vuelve solo si se pide.
-- **Pedidos:** pendiente, confirmado y cancelado. Confirmar descuenta una vez; deshacer o cancelar una venta pide confirmación y devuelve una vez. El pedido conserva nombres y precios del momento.
+- **Importar:** columnas a elección, vista previa con antes y después, errores por fila, confirmación y botón para deshacer. Cada fila se aplica, ya está igual o se omite con su motivo, y la confirmación dice qué filas se omiten. Las repetidas nunca se importan, aunque sean idénticas. Avisa si un precio cambia más de 30 %. Deshacer respeta lo que se vendió o editó después y lo informa. Las columnas de costos, ganancias, proveedores o clientes quedan bloqueadas y no se muestran.
+- **Respaldo:** se descarga y recupera desde el panel. No incluye costos, pedidos ni clientes. Al recuperar se elige qué perfumes vuelven, viendo antes y después; nada viene marcado. El stock se compara solo si se pide.
+- **Pedidos:** pendiente, confirmado y cancelado. Se cargan de a 50; la búsqueda y los filtros recorren todo el historial y los totales cuentan todo. No se confirma una venta con stock a confirmar o insuficiente: el panel dice cuál falta y lleva a cargarlo. Confirmar descuenta una vez; deshacer o cancelar una venta pide confirmación y devuelve una vez sobre el stock de ese momento. Si el stock pasó a "a confirmar", no se inventan unidades y queda anotado. Cada cambio de estado queda en el historial. El pedido conserva nombres y precios del momento.
 - **Demostración y real no se mezclan:** la primera guarda en el navegador; la segunda, en la base, y no incluye el código ni el catálogo de la demostración.
 
 ## Seguridad
@@ -73,7 +73,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 
 Son verificaciones en local, con Postgres descartable y respuestas simuladas. **No equivalen a haber probado producción.**
 
-**Límites conocidos:** la sesión queda guardada en el navegador del dueño, por lo que conviene un dispositivo propio y doble factor. El freno por origen depende de los encabezados del servicio real y puede agrupar a personas con la misma conexión. El panel muestra los últimos 300 pedidos.
+**Límites conocidos:** la sesión queda guardada en el navegador del dueño, por lo que conviene un dispositivo propio y doble factor. El freno por origen usa solo `cf-connecting-ip`, el encabezado que debería poner Cloudflare delante de Supabase; `x-forwarded-for` se ignora porque se puede inventar. **Falta comprobarlo en el proyecto real:** si ese encabezado no llega, queda solo el tope general de 30 por minuto, que además un atacante podría agotar para frenar pedidos legítimos. La búsqueda de pedidos recorre toda la tabla: alcanza para miles, no se midió con cientos de miles.
 
 ## Privacidad: decisión pendiente
 Un pedido guarda nombre, modalidad y localidad; solo lo ve el administrador. No hay plazo de conservación ni borrado automático: lo tiene que definir el dueño, con el texto legal que corresponda.
@@ -86,7 +86,7 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 | `npm test` | precios, mensaje, reglas de productos, importador, respaldo, contenido y configuración |
 | `node tests/portada.cjs` | portada |
 | `node tests/tarjetas.cjs` | categorías, marcas y tarjetas |
-| `node tests/mayorista.cjs` | armador y cómo comprar |
+| `node tests/mayorista.cjs` | armador, cómo comprar y estabilidad con la tipografía demorada |
 | `node tests/novedades.cjs` | recién llegados, orden y asesoramiento |
 | `node tests/confianza.cjs` | quiénes somos, canales, envíos, mapa, preguntas, pie y panel |
 | `node tests/catalogo.cjs` | buscador, filtros, orden, stock, fichas y siete anchos |
@@ -94,15 +94,19 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 | `node tests/panel.cjs` | panel: altas, edición, validación, choques, importación, respaldo, pedidos, teclado y tres anchos |
 | `node tests/recorrido.cjs [planilla.xlsx]` | compra completa y panel |
 | `node tests/produccion.cjs` | modo real con base simulada, ingreso, red caída, sesión vencida y la política de seguridad de `netlify.toml` (sin servidor) |
-| `npm run test:db` | base de datos: permisos, ataques sin sesión, validación y ventas simultáneas (necesita Postgres) |
+| `npm run test:db` | base de datos: permisos, ataques sin sesión, validación y ventas simultáneas y precios iguales entre web y base (necesita Postgres) |
+| `POSTGREST=… bash tests/integracion.sh` | la tienda real contra PostgREST y Postgres locales: ataques por HTTP, pedido, venta, reversión, importación y 331 pedidos. Solo el ingreso está simulado |
+| `AXE=… node tests/auditoria.cjs [anchos\|enlaces\|axe\|teclado\|peso]` | ocho tamaños (incluye celular acostado y 200 % de zoom), enlaces, accesibilidad, foco visible, peso y estabilidad |
 
 ## Lista de lanzamiento
 **Datos del dueño**
-- [ ] Precio desde 6 unidades (hoy es una estimación provisoria de la demostración; no está en la base).
-- [ ] Precio de los 6 perfumes sin precio y del perfume repetido en la planilla.
+- [ ] Precio de 6 a 11 unidades (hoy es una estimación provisoria de la demostración; no está en la base) y qué pasa desde 12: hoy la web dice "6 o más".
+- [ ] Hawas Ice: está dos veces en la planilla con datos distintos; decidir cuál vale.
+- [ ] Precio de los 6 perfumes sin precio.
 - [ ] Stock real.
 - [ ] Más vendidos y novedades reales, con su orden.
 - [ ] Número de WhatsApp.
+- [ ] Logística: cobertura de entrega en el día, costos y horarios de retiro.
 - [ ] Enlaces de Instagram y Mercado Libre; ventas y reputación verificadas.
 - [ ] Fotos reales: Thiago, depósito, productos, despachos y videos.
 - [ ] Testimonios con permiso.
@@ -114,7 +118,7 @@ Con `npm run build` y `dist` servido en `localhost:4173`:
 **Técnico, con autorización**
 - [ ] Definir cuánto tiempo se guardan los pedidos con nombre y localidad, y avisarlo en el texto legal.
 - [ ] Base nueva y exclusiva, usuario del dueño y permisos (pasos en el README).
-- [ ] Publicación en Netlify, dominio y variables.
+- [ ] Publicación en Netlify, dominio y variables. Comprobar que una dirección inexistente responda 404 y que un perfume nuevo abra.
 - [ ] Probar el mapa de Google, la subida de imágenes y WhatsApp en la web publicada.
 - [ ] Probar en celulares reales, incluida la subida de fotos.
 - [ ] Desactivar el registro público, activar doble factor y limitar los intentos de ingreso.

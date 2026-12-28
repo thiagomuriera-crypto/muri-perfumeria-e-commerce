@@ -25,3 +25,14 @@ eq "$(stock) $($Q -At -c "select count(*) from orders where status='confirmado' 
 # una venta y una edición del stock a la vez: nunca se pierde ninguna en silencio
 $Q -c "update products set stock=10 where slug='lattafa-khamrah'"; Z=$(pedir 2); R=$(mktemp); estado $Z pendiente confirmado & { $Q -At -c "$A select save_products('[{\"slug\":\"lattafa-khamrah\",\"was\":{\"stock\":10},\"set\":{\"stock\":20}}]')" >/dev/null 2>&1 && echo si >"$R"; } & wait || true
 [ -s "$R" ] && E=18 || E=8; rm -f "$R"; eq "$(stock)" $E "venta y edición simultáneas no se pisan"
+# anular una venta cuando el stock cambió en el medio: se suma a lo que hay, y si está a confirmar no se inventa nada
+$Q -c "update products set stock=5 where slug='lattafa-khamrah'"; V=$(pedir 2); estado $V pendiente confirmado; $Q -At -c "$A select save_products('[{\"slug\":\"lattafa-khamrah\",\"was\":{\"stock\":3},\"set\":{\"stock\":20}}]')" >/dev/null; estado $V confirmado pendiente; eq "$(stock)" 22 "la anulación suma sobre el stock actual"
+estado $V pendiente confirmado; $Q -c "update products set stock=null where slug='lattafa-khamrah'"; estado $V confirmado cancelado; eq "$(stock)|$($Q -At -c "select delta from stock_movements where order_id=(select id from orders where number=$V) order by id desc limit 1")" "|0" "con stock a confirmar la anulación queda anotada y no inventa unidades"
+estado $V cancelado confirmado || true; eq "$($Q -At -c "select status from orders where number=$V")" cancelado "sin stock cargado no se confirma"
+# la tienda y la base calculan el mismo precio para todo el catálogo
+node --input-type=module -e "import { unitPrice } from './src/lib/pricing.ts'; import { readFileSync } from 'node:fs'; for (const p of JSON.parse(readFileSync('src/data/catalogo.json', 'utf8')).filter(p => p.price_retail)) for (const o of [null, Math.round(p.price_retail * .9)]) for (const t of [1, 2, 3]) console.log([p.slug, o ?? '', t, unitPrice({ ...p, offer_price: o }, t)].join('|'))" | sort > "$D/web.txt"
+$Q -At -v j="$(cat src/data/catalogo.json)" > "$D/base.txt" <<'SQL'
+select x->>'slug'||'|'||coalesce(o::text,'')||'|'||t||'|'||public.unit_price(jsonb_populate_record(null::public.products, x || jsonb_build_object('offer_price', o)), t)
+  from jsonb_array_elements(:'j'::jsonb) x, unnest(array[false, true]) k, lateral (select case when k then round((x->>'price_retail')::int * .9)::int end o) y, generate_series(1,3) t where x->>'price_retail' is not null;
+SQL
+sort -o "$D/base.txt" "$D/base.txt"; cmp "$D/web.txt" "$D/base.txt" && eq "$(( $(wc -l < "$D/base.txt") > 390 ))" 1 "web y base calculan igual los tres escalones, con y sin oferta ($(wc -l < "$D/base.txt") precios)"

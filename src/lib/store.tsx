@@ -18,6 +18,8 @@ const KEY = 'muri-carrito-1', NEWS = 'muri-avisos-1', MAX_LINES = 60 // el mismo
 const seen = (p: Product) => [p.price_retail, p.price_wholesale, p.price_advanced, p.offer_price].join()
 const read = (): Line[] => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter(l => typeof l?.slug === 'string' && Number.isInteger(l.qty) && l.qty > 0 && l.qty < 1000) : [] } catch { return [] } }
 
+// La tienda aparece con su tipografía, así nada se corre después. Se pide junto con los datos y espera un segundo como mucho: si no llega, arranca con la letra de medidas parecidas.
+const font = typeof document === 'undefined' || !document.fonts ? null : Promise.race([Promise.all(['400', '800'].map(w => document.fonts.load(`${w} 16px "Manrope Variable"`))), new Promise(r => setTimeout(r, 1000))]).catch(() => { })
 const readNews = (): string[] => { try { const v = JSON.parse(localStorage.getItem(NEWS) ?? '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 60) : [] } catch { return [] } }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -25,7 +27,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [raw, setRaw] = useState<Line[]>(read), [cartOpen, setCartOpen] = useState(false), [toasts, setToasts] = useState<Toast[]>([])
   const [notices, setNotices] = useState<string[]>(readNews), cart = useRef(raw), old = useRef<Product[]>([]); cart.current = raw
   const reload = useCallback(async () => {
-    const d = await (await api()).load(), news: string[] = [], next: Line[] = []
+    const [d] = await Promise.all([api().then(a => a.load()), font]), news: string[] = [], next: Line[] = []
     for (const l of cart.current) {
       const p = d.products.find(x => x.slug === l.slug), before = old.current.find(x => x.slug === l.slug), t = p ? title(p) : before ? title(before) : 'Un perfume'
       if (!p || !p.active) news.push(`${t} ya no está publicado. Lo quitamos.`)

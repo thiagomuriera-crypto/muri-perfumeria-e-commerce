@@ -4,8 +4,13 @@
 [build.environment]
   NODE_VERSION = "22"
   MURI_REAL = "1"
+# Sin comodín general: lo que no existe responde 404 (dist/404.html). Un perfume cargado después de compilar igual abre.
 [[redirects]]
-  from = "/*"
+  from = "/producto/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/admin"
   to = "/index.html"
   status = 200
 [[headers]]

@@ -36,7 +36,7 @@ async function float(b, w, h) {
   for (const u of ['/', '/catalogo', '/producto/lattafa-khamrah']) {
     await p.goto(U + u); await p.waitForSelector('main h1'); const r = await p.evaluate(() => { const f = document.querySelector('.wa-float'), head = document.querySelector('.wa-head'), shown = f.checkVisibility(); if (!shown) return { shown, head: head.checkVisibility(), bad: [] }
       const q = f.getBoundingClientRect(), bad = new Set(); const w = document.createTreeWalker(document.querySelector('#root'), NodeFilter.SHOW_TEXT), rg = document.createRange(), hit = (r, t) => { if (r.width > 1 && r.right > q.left && r.left < q.right && r.left < innerWidth) bad.add(t) }
-      while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.data.trim() || e.closest('.wa-float,.slide,.rail,.topbar,dialog,.toasts') || !e.checkVisibility()) continue; rg.selectNodeContents(n); hit(rg.getBoundingClientRect(), n.data.slice(0, 40)) }
+      while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.data.trim() || e.closest('.sr,.wa-float,.slide,.rail,.topbar,dialog,.toasts') || !e.checkVisibility()) continue; rg.selectNodeContents(n); hit(rg.getBoundingClientRect(), n.data.slice(0, 40)) }
       for (const e of document.querySelectorAll('button,input,select')) if (!e.closest('.slide,.rail,dialog') && e.checkVisibility()) hit(e.getBoundingClientRect(), e.getAttribute('aria-label') || e.textContent); return { shown, bad: [...bad] } })
     assert.deepEqual(r.bad, [], `${u} a ${w}px`); assert.equal(r.shown, w >= 1280); if (!r.shown) assert.ok(r.head) }
   ok(`${w}px: WhatsApp ${w >= 1280 ? 'flotante en el margen, sin tapar nada' : 'en el encabezado, sin botón flotante'}`)

@@ -18,4 +18,9 @@ async function run(b, w) {
   for (let i = 0; i < 5; i++) await p.click('.sim [aria-label="Quitar uno"]'); await check(1, /^1 a 2/); await p.locator('.sim [aria-pressed=true]').click(); await check(1, /^1 a 2/)
   assert.equal(await p.locator('.how li').count(), 4); await p.click('.how .btn'); await p.waitForURL(/\/catalogo$/); assert.deepEqual(errs, []); console.log(`ok ${w}px: sumas, ahorro y escalas exactas; el carrito coincide; nada se mueve ni se corta`)
 }
-;(async () => { const b = await chromium.launch(); const r = await Promise.allSettled([320, 360, 390, 820, 1100, 1440, 1920].map(w => run(b, w))), bad = r.filter(x => x.reason); bad.forEach(x => console.error('FALLA', x.reason.message.slice(0, 700))); await b.close(); process.exit(bad.length ? 1 : 0) })()
+// Causa del fallo intermitente: la tipografía llegaba tarde, los textos se reacomodaban y todo se corría unos 25 px. Se fuerza la demora.
+async function slowFont(b, w) {
+  const m = w < 760, c = await b.newContext({ viewport: { width: w, height: 800 }, hasTouch: m, isMobile: m, reducedMotion: 'reduce' }), p = await c.newPage(); await c.route('**/*.woff2', async r => { await new Promise(k => setTimeout(k, 600)); await r.continue() }); await p.goto(U, { waitUntil: 'commit' }); await p.waitForSelector('.sim')
+  const y = () => p.evaluate(() => document.querySelector('.sim-box').getBoundingClientRect().top + scrollY), a = await y(); await p.waitForTimeout(1000); assert.equal(await y(), a, `${w}px: la página no se corre cuando la tipografía tarda`); await c.close()
+}
+;(async () => { const b = await chromium.launch(); await Promise.all([320, 390, 1440].map(w => slowFont(b, w))).then(() => console.log('ok con la tipografía demorada nada se corre'), e => { console.error('FALLA', e.message.slice(0, 400)); process.exitCode = 1 }); const r = await Promise.allSettled([320, 360, 390, 820, 1100, 1440, 1920].map(w => run(b, w))), bad = r.filter(x => x.reason); bad.forEach(x => console.error('FALLA', x.reason.message.slice(0, 700))); await b.close(); process.exit(bad.length || process.exitCode ? 1 : 0) })()

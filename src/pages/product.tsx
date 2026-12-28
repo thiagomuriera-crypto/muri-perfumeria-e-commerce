@@ -8,7 +8,12 @@ import { useStore } from '../lib/store.tsx'
 import type { Product, Tier } from '../lib/types.ts'
 import { asset, buyable, money, plural, title } from '../lib/util.ts'
 export function useMeta(t: string, d: string) { useEffect(() => { document.title = t; document.querySelector('meta[name=description]')?.setAttribute('content', d) }, [t, d]) }
-export const NotFound = () => <div className="wrap empty tall"><h1>No encontramos esa página</h1><p>Puede que el perfume ya no esté publicado.</p><Link className="btn" to="/catalogo">Ver el catálogo</Link></div>
+export function NotFound() {
+  useMeta('No encontramos esa página | MURI Perfumería', 'Mirá el catálogo de perfumes árabes y de diseñador de MURI.')
+  // Una dirección que no existe no se ofrece a los buscadores.
+  useEffect(() => { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.append(m); return () => m.remove() }, [])
+  return <div className="wrap empty tall"><h1>No encontramos esa página</h1><p>Puede que el perfume ya no esté publicado.</p><Link className="btn" to="/catalogo">Ver el catálogo</Link></div>
+}
 export function ProductPage() { const { slug } = useParams(), { products } = useStore(), p = products.find(x => x.slug === slug); return p ? <View key={p.slug} p={p} /> : <NotFound /> }
 function View({ p }: { p: Product }) {
   const { products, categories, sum, lines, qtyOf, add, setCartOpen } = useStore(), [qty, setQty] = useState(1), [img, setImg] = useState(0), t = title(p), pics = p.images.length ? p.images : [flask(p)]

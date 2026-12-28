@@ -5,7 +5,7 @@ import { cleanInfo } from '../src/lib/checkout.ts'
 import { contentError } from '../src/lib/content.ts'
 import { CONTENT } from '../src/data/contenido.ts'
 import { fromBackup, parseCsv, parseRows, plan, readHeader, toBackup, toCsv } from '../src/lib/importer.ts'
-import { EMPTY, applyChanges, creation, diff, duplicateOf, imageOk, inverse, newSlug, productError, rebase, whole } from '../src/lib/products.ts'
+import { undoable, EMPTY, applyChanges, creation, diff, duplicateOf, imageOk, inverse, newSlug, productError, rebase, whole } from '../src/lib/products.ts'
 import type { Category, Product } from '../src/lib/types.ts'
 const all = catalog as Product[], cats: Category[] = [{ slug: 'arabes', name: 'Perfumes árabes', position: 1 }, { slug: 'disenador', name: 'Perfumes de diseñador', position: 2 }], cs = cats.map(c => c.slug), none = () => false
 const K = all.find(p => p.slug === 'lattafa-khamrah')!, mk = (x: Partial<Product>): Product => ({ ...EMPTY, slug: 'x-uno', import_key: 'x-uno', brand: 'X', name: 'Uno', ...x })
@@ -35,9 +35,12 @@ test('identificador estable y sin duplicados involuntarios', () => {
 })
 const H = ['Producto', 'Precio minorista', 'Precio mayorista', 'Stock']
 test('importador: errores por fila, repetidos y cambios a la vista', () => {
-  const r = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', 3], ['Lattafa Khamrah', 64000, '', 3], ['Afnan 9PM', 1, '', -2], ['Lattafa Yara Moi', 'abc', '', ''], ['Marca Nueva', 5000, 9000, ''], ['Marca Dos', 5000, 4000, 1.5], ['Marca Tres', 5000, 4000, '']]), all, false, cats)
-  assert.deepEqual(r.update.map(x => [x.p.slug, x.line, x.fields]), [[K.slug, 2, [{ k: 'price_retail', a: 63000, b: 64000 }, { k: 'stock', a: null, b: 3 }]]]); assert.deepEqual(r.create.map(x => [x.p.name, x.p.active]), [['Marca Tres', false]]); assert.equal(r.issues.length, 4); assert.match(r.issues.join('\n'), /Fila 4, Afnan 9PM: "-2" no es un valor válido para stock/)
+  const r = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', 3], ['', 7000, '', ''], ['Afnan 9PM', 1, '', -2], ['Lattafa Yara Moi', 'abc', '', ''], ['Marca Nueva', 5000, 9000, ''], ['Marca Dos', 5000, 4000, 1.5], ['Marca Tres', 5000, 4000, '']]), all, false, cats)
+  assert.deepEqual(r.update.map(x => [x.p.slug, x.line, x.fields]), [[K.slug, 2, [{ k: 'price_retail', a: 63000, b: 64000 }, { k: 'stock', a: null, b: 3 }]]]); assert.deepEqual(r.create.map(x => [x.p.name, x.p.active]), [['Marca Tres', false]]); assert.deepEqual(r.omitted, [3, 4, 5, 6, 7]); assert.match(r.issues.join('\n'), /Fila 3, sin nombre: falta el nombre/); assert.match(r.issues.join('\n'), /Fila 4, Afnan 9PM: "-2" no es un valor válido para stock/)
   const twice = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', ''], ['Lattafa Khamrah 100ml', 65000, '', '']]), all, false, cats); assert.equal(twice.update.length, 0); assert.match(twice.issues[0], /Filas 2 y 3.*datos distintos/)
+  const eq = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', ''], ['Lattafa Khamrah', 64000, '', '']]), all, false, cats); assert.deepEqual([eq.update.length, eq.omitted], [0, [2, 3]], 'ni siquiera las idénticas se eligen solas')
+  const half = plan(parseRows([H, ['Lattafa Khamrah', 64000, '', ''], ['Lattafa Khamrah', 'x', '', '']]), all, false, cats); assert.deepEqual([half.update.length, half.omitted], [0, [2, 3]], 'la fila buena no desaparece sin aviso')
+  const odd = plan(parseRows([H, ['Lattafa Khamrah', 0, '', 2], ['Afnan 9PM', 20000, 15000, '']]), all, false, cats).notes.join('\n'); assert.match(odd, /Khamrah: un precio en 0 no se usa/); assert.match(odd, /9PM: el precio minorista baja \d+ %.*precio de venta/)
   assert.equal(plan(parseRows([H, ['Lattafa Khamrah', 63000, 53600, '']]), all, false, cats).unchanged, 1)
 })
 test('importador: las columnas privadas no se leen ni se pueden elegir', () => {
@@ -67,3 +70,8 @@ test('el contenido no admite enlaces ni imágenes peligrosos', () => {
 })
 test('el nombre no puede disfrazar el mensaje', () => assert.equal(cleanInfo({ name: 'Ana\u202e\u200b\n\nTotal: $1', delivery: 'retiro', place: '' }).name, 'Ana Total: $1'))
 test('redondear no mueve un precio que ya estaba redondeado', () => { const p = plan(parseRows([H, ['Lattafa Khamrah', 63050, '', ''], ['Lattafa Yara Moi', 57851, '', '']]), all, true, cats); assert.deepEqual([p.unchanged, p.update.map(x => x.p.price_retail)], [1, [57900]]) })
+test('deshacer no pisa lo que cambió después de importar', () => {
+  const nu = creation(mk({ slug: 'marca-nueva', import_key: 'marca-nueva', name: 'Nueva', price_retail: 100 })), done = [diff(K, { ...K, price_retail: 64000, stock: 9 })!, nu], after = applyChanges(all, done, cs, none), sold = after.map(p => p.slug === K.slug ? { ...p, stock: 7 } : p)
+  const u = undoable(done, sold); assert.deepEqual(u.changes, [{ slug: K.slug, was: { price_retail: 64000 }, set: { price_retail: 63000 } }, { slug: 'marca-nueva', remove: true, was: nu.set, set: {} }]); assert.match(u.skipped.join(), /Khamrah: un dato cambió después/); const end = applyChanges(sold, u.changes, cs, none); assert.deepEqual([end.length, end.find(p => p.slug === K.slug)!.stock], [all.length, 7])
+  const kept = after.map(p => p.slug === 'marca-nueva' ? { ...p, price_retail: 200 } : p); assert.match(undoable(done, kept).skipped.join(), /no se elimina/); assert.throws(() => applyChanges(kept, inverse([nu]), cs, none), /CAMBIO_MIENTRAS/)
+})

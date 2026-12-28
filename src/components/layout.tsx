@@ -8,6 +8,8 @@ import { Cart } from './cart.tsx'
 import { Icon, Logo, Money, Star, WaButton, WaIcon, photo, useDialog, useWa } from './ui.tsx'
 
 const NAV = [['/catalogo', 'Catálogo'], ['/catalogo?cat=arabes', 'Perfumes árabes'], ['/catalogo?cat=disenador', 'Perfumes de diseñador'], ['/catalogo?ver=vendidos', 'Más vendidos'], ['/catalogo?ver=ofertas', 'Ofertas']] as const
+/** Más vendidos y Ofertas aparecen solo cuando hay alguno: el menú no lleva a pantallas vacías. */
+const useNav = () => { const { products } = useStore(); return NAV.filter(([to]) => to.endsWith('vendidos') ? products.some(p => p.bestseller) : to.endsWith('ofertas') ? products.some(p => p.offer_price != null) : true) }
 
 export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFocus?: boolean; id: string }) {
   const { products } = useStore(), nav = useNavigate(), [q, setQ] = useState(''), [open, setOpen] = useState(false), [i, setI] = useState(-1), box = useRef<HTMLFormElement>(null)
@@ -32,7 +34,7 @@ function OrderBar() {
 }
 const HELLO = 'Hola, MURI. Quiero hacer una consulta.'
 function Header() {
-  const wa = useWa(), { sum, setCartOpen, content, products } = useStore(), [menu, setMenu] = useState(false), [find, setFind] = useState(false), loc = useLocation(), d = useDialog(menu, () => setMenu(false))
+  const nav = useNav(), wa = useWa(), { sum, setCartOpen, content, products } = useStore(), [menu, setMenu] = useState(false), [find, setFind] = useState(false), loc = useLocation(), d = useDialog(menu, () => setMenu(false))
   useEffect(() => { setMenu(false); setFind(false) }, [loc])
   const here = loc.pathname + loc.search, bar = content.settings.bar.filter(Boolean), brands = [...new Set(products.map(p => p.brand))].sort()
   const [slim, setSlim] = useState(false), [msg, setMsg] = useState(0)
@@ -43,14 +45,14 @@ function Header() {
     <header className={slim ? 'header slim' : 'header'}><div className="wrap header-row">
       <button className="ico only-m" onClick={() => setMenu(true)} aria-label="Abrir menú"><Icon n="menu" /></button>
       <Link to="/" className="brandmark" aria-label="MURI, ir al inicio"><Logo /></Link>
-      <nav aria-label="Principal">{NAV.map(([to, t]) => <NavLink key={to} to={to} className={() => here === to ? 'on' : ''} aria-current={here === to ? 'page' : undefined}>{t.startsWith('Perfumes ') ? <><i>Perfumes </i>{t.slice(9)}</> : t}</NavLink>)}<Link className="nav-may" to="/#mayorista"><Star />Precios mayoristas</Link></nav>
+      <nav aria-label="Principal">{nav.map(([to, t]) => <NavLink key={to} to={to} className={() => here === to ? 'on' : ''} aria-current={here === to ? 'page' : undefined}>{t.startsWith('Perfumes ') ? <><i>Perfumes </i>{t.slice(9)}</> : t}</NavLink>)}<Link className="nav-may" to="/#mayorista"><Star />Precios mayoristas</Link></nav>
       <div className="only-d"><Search id="buscar" /></div>
       <button className="ico only-m" onClick={() => setFind(v => !v)} aria-label="Buscar" aria-expanded={find}><Icon n={find ? 'close' : 'search'} /></button>
       {wa.on && <a className="ico wa-head" {...wa.to(HELLO)} aria-label="Escribinos por WhatsApp"><WaIcon /></a>}
       <button className="ico cart-btn" data-cart onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${plural(sum.units)}`}><Icon n="bag" />{sum.units > 0 && <b key={sum.units}>{sum.units}</b>}</button>
     </div>{find && <div className="wrap find"><Search id="buscar-m" autoFocus onDone={() => setFind(false)} /></div>}{sum.units > 0 && <OrderBar />}</header>
     <dialog className="drawer left" {...d} aria-label="Menú"><div className="drawer-in menu"><div className="drawer-head"><Logo /><button className="ico" onClick={() => setMenu(false)} aria-label="Cerrar menú"><Icon n="close" /></button></div>
-      {NAV.map(([to, t], k) => <Link key={to} to={to} onClick={() => setMenu(false)}>{k ? t : 'Ver todos los perfumes'}</Link>)}<Link className="nav-may" to="/#mayorista" onClick={() => setMenu(false)}><Star />Precios mayoristas</Link>
+      {nav.map(([to, t], k) => <Link key={to} to={to} onClick={() => setMenu(false)}>{k ? t : 'Ver todos los perfumes'}</Link>)}<Link className="nav-may" to="/#mayorista" onClick={() => setMenu(false)}><Star />Precios mayoristas</Link>
       <p>Marcas</p><div className="chips">{brands.map(b => <Link key={b} className="chip" to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}</Link>)}</div></div></dialog></>
 }
 

@@ -61,10 +61,18 @@ select save_products('[{"slug":"prueba-uno","isNew":true,"set":{"brand":"Prueba"
 select pg_temp.igual((select active::text||stock from products where slug='prueba-uno'), 'false0', 'el alta queda sin publicar y con 0 explícito; el texto no se ejecuta');
 select pg_temp.igual((select delta||reason from stock_movements m join products p on p.id=m.product_id where p.slug='prueba-uno'), '0alta', 'el alta deja asiento');
 select save_products('[{"slug":"prueba-uno","was":{"stock":0},"set":{"stock":null}}]'); select pg_temp.igual((select stock from products where slug='prueba-uno'), null::int, '0 y sin dato se distinguen');
+select pg_temp.falla($$select save_products('[{"slug":"prueba-uno","remove":true,"was":{"stock":7}}]')$$, 'CAMBIO_MIENTRAS');
 -- estado: no se pisa lo que cambió otra pantalla
 select pg_temp.falla($$select set_order_status((select id from orders where units=6),'confirmado','pendiente')$$, 'PEDIDO_CAMBIO');
 select pg_temp.falla($$select set_order_status((select id from orders where units=6),'cancelado','enviado')$$, 'ESTADO_INVALIDO');
 select pg_temp.igual((select sum(delta)::int from stock_movements m join orders o on o.id=m.order_id where o.units=6), 0, 'venta y anulación se compensan en el historial');
+-- historial, páginas y reversión con el stock cambiado en el medio
+select pg_temp.igual((select string_agg(from_status||'>'||to_status, ' ' order by e.id) from order_events e join orders o on o.id=e.order_id where o.units=6), 'pendiente>confirmado confirmado>cancelado', 'cada cambio de estado queda registrado');
+select pg_temp.igual((select (orders_page()->>'total')::int), (select count(*)::int from orders), 'la página informa el total real');
+select pg_temp.igual((select jsonb_array_length(orders_page(null, null, null, 1)->'rows')), 1, 'respeta el tamaño de página');
+select pg_temp.igual((select (orders_page('cancelado', 'KHÁMRAH')->>'total')::int >= 1), true, 'busca sin acentos ni mayúsculas en los perfumes');
+select pg_temp.igual((select (orders_page(null, '%')->>'total')::int), 0, 'los comodines se buscan como texto');
+select pg_temp.igual((select (orders_page(null, 'x'' or 1=1--')->>'total')::int), 0, 'la búsqueda no ejecuta SQL');
 -- despublicar: no se compra y el pedido viejo no cambia
 select save_products('[{"slug":"lattafa-yara-moi","was":{"active":true,"price_retail":57800,"name":"Yara Moi"},"set":{"active":false,"price_retail":60000,"name":"Yara Moi Nuevo"}}]');
 select pg_temp.igual((select title||'|'||retail_price||'|'||unit_price from order_items i join orders o on o.id=i.order_id where o.units=6 and title like '%Yara%'), 'Lattafa Yara Moi|57800|49100', 'el pedido conserva nombre y precios');
@@ -81,11 +89,12 @@ select pg_temp.igual((select count(*)::int from products where slug in ('lattafa
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-yara-moi","qty":1}]', gen_random_uuid(), 60000, 'Ana', 'retiro')$$, 'PRODUCTO_NO_DISPONIBLE');
 select pg_temp.falla('select customer_name from '||t, 'permission denied') from unnest(array['orders']) t; select pg_temp.falla('select * from '||t, 'permission denied') from unnest(array['order_items','stock_movements','order_attempts','admins']) t;
 select pg_temp.falla(q, 'permission denied') from unnest(array['insert into products(slug) values (''x'')','delete from products','insert into site_content values (''faqs'',''[]'')','update categories set name=''x''','delete from orders','truncate products','insert into admins values (gen_random_uuid())',
-  $$select save_products('[]')$$,$$select set_order_status(gen_random_uuid(),'pendiente','confirmado')$$]) q;
+  $$select save_products('[]')$$,$$select orders_page()$$,$$select order_stats()$$,$$select * from order_events$$,$$select set_order_status(gen_random_uuid(),'pendiente','confirmado')$$]) q;
 -- freno por origen
 set request.headers='{"cf-connecting-ip":"203.0.113.7"}';
 select count(create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'retiro')) from generate_series(1,8);
 select pg_temp.falla($$select create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'retiro')$$, 'DEMASIADOS_PEDIDOS');
+select pg_temp.falla($$select set_config('request.headers','{"cf-connecting-ip":"203.0.113.7","x-forwarded-for":"198.51.100.9"}',true), create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, 'Ana', 'retiro')$$, 'DEMASIADOS_PEDIDOS');
 set request.headers='{"cf-connecting-ip":"203.0.113.8"}'; select pg_temp.igual((create_order('[{"slug":"lattafa-khamrah","qty":1}]', gen_random_uuid(), 63000, E'Ana\u202e\u200b Paz', 'retiro')->>'units'), '1', 'otro origen sigue pudiendo pedir');
 reset role; select pg_temp.igual((select customer_name from orders order by number desc limit 1), 'Ana Paz', 'quita caracteres invisibles'); select pg_temp.igual((select count(*)::int from order_attempts where origin like '%203.0%'), 0, 'no guarda la dirección de origen a la vista');
 -- toda tabla con datos tiene control por fila

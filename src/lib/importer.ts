@@ -32,37 +32,42 @@ export function parseRows(rows: Cell[][], h: { at: number; cols: Column[] } = re
   return rows.slice(h.at + 1).flatMap((r, i) => {
     const o: Row = { line: h.at + i + 2, name: '' }, w = o as unknown as Record<string, unknown>
     for (const { i: j, key: k, locked } of h.cols) { const c = r[j]; if (!k || locked || blank(c)) continue; if (NUM.has(k)) { const n = num(c, k); if (!Number.isFinite(n) || n < 0) o.bad ??= `"${String(c).slice(0, 30)}" no es un valor válido para ${TARGETS[k].toLowerCase()}`; else w[k] = n } else w[k] = String(c).trim().replace(/^'(?=[=+\-@])/, '').slice(0, 200) }
-    return o.name || o.id ? [o] : []
+    if (!o.name && !o.id) { if (!Object.keys(o).some(k => !['line', 'name', 'bad'].includes(k) && w[k] !== 0) && !o.bad) return []; o.bad = 'falta el nombre del producto' }
+    return [o]
   })
 }
 export interface Item { line: number; p: Product; change: Change; fields: { k: string; a: unknown; b: unknown }[] }
 export const LABEL: Record<string, string> = { price_retail: 'Minorista', price_wholesale: 'Mayorista', price_advanced: 'Desde 6', offer_price: 'Oferta', stock: 'Stock', ml: 'Mililitros', concentration: 'Concentración', gender: 'Género', family: 'Familia', category: 'Categoría', offer_ok: 'Oferta confirmada' }
-/** Compara la planilla con el catálogo sin tocar nada. Las filas con problemas quedan afuera, con el motivo. */
+/** Compara la planilla con el catálogo sin tocar nada. Cada fila termina en un solo lugar: se aplica, ya está igual o se omite con su motivo. */
 export function plan(rows: Row[], current: Product[], round: boolean, categories?: Category[], offersOk = false) {
-  const update: Item[] = [], create: Item[] = [], issues: string[] = [], groups = new Map<string, Row[]>(); let unchanged = 0
+  const update: Item[] = [], create: Item[] = [], issues: string[] = [], groups = new Map<string, Row[]>(), omitted: number[] = [], same: number[] = [], notes: string[] = []
+  const skip = (g: Row[], why: string) => { omitted.push(...g.map(x => x.line)); issues.push(`${g.length > 1 ? 'Filas' : 'Fila'} ${g.map(x => x.line).join(' y ')}, ${g[0].name || g[0].id || 'sin nombre'}: ${why}`) }
   const brands = [...new Set(current.map(p => p.brand).filter(Boolean))].sort((a, b) => b.length - a.length), cats = categories?.map(c => c.slug)
   const money = (n?: number) => n == null || n === 0 ? undefined : round ? Math.round(n / 100) * 100 : n
   // Un precio que ya es el redondeo del valor de la planilla se deja como está (47.250 no pasa de 47.200 a 47.300).
   const keep = (n: number | undefined, now?: number | null) => round && n && now && now % 100 === 0 && Math.abs(now - n) <= 50 ? now : money(n)
   const find = (r: Row) => r.id ? current.find(p => p.slug === r.id) : current.find(p => p.import_key === slugify(r.name)) ?? current.find(p => p.slug === slugify(r.name)) ?? current.find(p => slugify(title(p)) === slugify(r.name))
-  for (const r of rows) { const k = find(r)?.slug ?? slugify(r.id ?? r.name); groups.set(k, [...groups.get(k) ?? [], r]) }
+  for (const r of rows) { const k = r.name || r.id ? find(r)?.slug ?? slugify(r.id ?? r.name) : `#${r.line}`; groups.set(k, [...groups.get(k) ?? [], r]) }
   const added: Product[] = []
   for (const g of groups.values()) {
-    const r = g[0], at = `Fila ${r.line}, ${r.name || r.id}: `, bad = g.filter(x => x.bad)
-    if (bad.length) { bad.forEach(x => issues.push(`Fila ${x.line}, ${x.name || x.id}: ${x.bad}`)); continue }
-    if (g.some(x => JSON.stringify({ ...x, line: 0, name: '' }) !== JSON.stringify({ ...r, line: 0, name: '' }))) { issues.push(`Filas ${g.map(x => x.line).join(' y ')}, ${r.name || r.id}: está repetido con datos distintos. Dejá una sola fila`); continue }
-    const old = find(r); if (r.id && !old) { issues.push(at + 'el identificador no existe en el catálogo'); continue }
+    const r = g[0]
+    // Nunca se elige entre filas repetidas, aunque parezcan iguales: lo resuelve el dueño en la planilla.
+    if (g.length > 1) { skip(g, `está repetido${g.some(x => JSON.stringify({ ...x, line: 0, name: '' }) !== JSON.stringify({ ...r, line: 0, name: '' })) ? ' con datos distintos' : ''}. Dejá una sola fila`); continue }
+    if (r.bad) { skip(g, r.bad); continue }
+    const old = find(r); if (r.id && !old) { skip(g, 'el identificador no existe en el catálogo'); continue }
     const cat = r.category && (categories?.find(c => [c.slug, slugify(c.name)].includes(slugify(r.category!)))?.slug ?? (categories ? '?' : slugify(r.category)))
     const patch = Object.fromEntries(Object.entries({ price_retail: keep(r.retail, old?.price_retail), price_wholesale: keep(r.wholesale, old?.price_wholesale), price_advanced: keep(r.advanced, old?.price_advanced), offer_price: keep(r.offer, old?.offer_price), offer_ok: r.offer ? offersOk : undefined, stock: r.stock, ml: r.ml, concentration: r.concentration, gender: r.gender?.toLowerCase(), family: r.family, category: cat }).filter(([, v]) => v !== undefined))
     const brand = r.brand ?? brands.find(b => r.name.toLowerCase().startsWith(b.toLowerCase() + ' ')) ?? 'Sin marca'
     const p: Product = old ? { ...old, ...patch } : { ...EMPTY, category: cats?.[0] ?? EMPTY.category, import_key: slugify(r.name).slice(0, 160), brand, name: r.name.toLowerCase().startsWith(brand.toLowerCase() + ' ') ? r.name.slice(brand.length).trim() : r.name, ...patch }
     // Falta confirmar ofertas: se avisa aparte, no como error de cada fila.
-    const e = productError(r.offer ? { ...p, offer_ok: true } : p, cats); if (e) { issues.push(at + e); continue }
-    if (!old) { const all = [...current, ...added], dup = duplicateOf(p, all); if (dup) { issues.push(`${at}ya existe como ${title(dup)}. Usá el mismo nombre o su identificador`); continue } p.slug = newSlug(p, all); if (p.slug.length < 2) { issues.push(at + 'no se pudo crear el identificador'); continue } added.push(p); create.push({ line: r.line, p, change: creation(p), fields: Object.entries(patch).map(([k, b]) => ({ k, a: null, b })) }); continue }
-    const change = diff(old, p); if (!change) { unchanged++; continue }
+    const e = productError(r.offer ? { ...p, offer_ok: true } : p, cats); if (e) { skip(g, e); continue }
+    const who = `Fila ${r.line}, ${title(p)}: `; if ([r.retail, r.wholesale, r.advanced, r.offer].includes(0)) notes.push(who + 'un precio en 0 no se usa y queda el que está cargado.')
+    for (const [k, l] of [['price_retail', 'minorista'], ['price_wholesale', 'mayorista'], ['price_advanced', 'desde 6']] as const) { const a = old?.[k], b = p[k]; if (a && b && Math.abs(b - a) / a > .3) notes.push(`${who}el precio ${l} ${b > a ? 'sube' : 'baja'} ${Math.round(Math.abs(b - a) / a * 100)} %. Revisá que sea el precio de venta.`) }
+    if (!old) { const all = [...current, ...added], dup = duplicateOf(p, all); if (dup) { skip(g, `ya existe como ${title(dup)}. Usá el mismo nombre o su identificador`); continue } p.slug = newSlug(p, all); if (p.slug.length < 2) { skip(g, 'no se pudo crear el identificador'); continue } added.push(p); create.push({ line: r.line, p, change: creation(p), fields: Object.entries(patch).map(([k, b]) => ({ k, a: null, b })) }); continue }
+    const change = diff(old, p); if (!change) { same.push(r.line); continue }
     update.push({ line: r.line, p, change, fields: Object.keys(change.set).map(k => ({ k, a: change.was[k as 'ml'], b: change.set[k as 'ml'] })) })
   }
-  return { update, create, issues, unchanged, offers: rows.some(r => r.offer) }
+  return { update, create, issues, notes, omitted: omitted.sort((a, b) => a - b), unchanged: same.length, offers: rows.some(r => r.offer) }
 }
 
 // ───────── Exportar y recuperar ─────────

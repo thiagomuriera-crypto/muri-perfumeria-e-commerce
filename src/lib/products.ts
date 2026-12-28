@@ -12,7 +12,19 @@ export function diff(a: Product, b: Product): Change | null { const ks = FIELDS.
 export const creation = (p: Product): Change => ({ slug: p.slug, import_key: p.import_key, isNew: true, was: {}, set: pick(p, FIELDS) })
 /** Tras un choque: quedan los cambios propios, menos los campos que otro modificó. */
 export const rebase = (was: Partial<Product>, set: Partial<Product>, now: Product) => pick({ ...set }, FIELDS.filter(k => k in set && same(val(was, k), val(now, k))))
-export const inverse = (l: Change[]): Change[] => l.map(c => c.isNew ? { slug: c.slug, remove: true, was: {}, set: {} } : { slug: c.slug, was: c.set, set: c.was })
+export const inverse = (l: Change[]): Change[] => l.map(c => c.isNew ? { slug: c.slug, remove: true, was: c.set, set: {} } : { slug: c.slug, was: c.set, set: c.was })
+
+/** Deshacer sin pisar: lo que cambió después de importar (una venta, otra edición) queda como está y se informa. */
+export function undoable(done: Change[], now: Product[]) {
+  const skipped: string[] = [], changes = inverse(done).flatMap((c): Change[] => {
+    const p = now.find(x => x.slug === c.slug), t = p ? title(p) : c.slug; if (!p) { skipped.push(`${t}: ya no existe`); return [] }
+    const moved = (Object.keys(c.was) as Field[]).filter(k => !same(val(c.was, k), val(p, k)))
+    if (c.remove) { if (moved.length) { skipped.push(`${t}: se editó después de importarlo, no se elimina`); return [] } return [c] }
+    if (moved.length) skipped.push(`${t}: ${moved.length === 1 ? 'un dato cambió' : `${moved.length} datos cambiaron`} después de importar y ${moved.length === 1 ? 'queda' : 'quedan'} como ${moved.length === 1 ? 'está' : 'están'}`)
+    const ks = (Object.keys(c.set) as Field[]).filter(k => !moved.includes(k)); return ks.length ? [{ slug: c.slug, was: pick(c.was, ks), set: pick(c.set, ks) }] : []
+  })
+  return { changes, skipped }
+}
 
 /** Entero escrito a mano: vacío = null; "63.000" vale; "-5", "10,5" o letras = NaN, nunca se corrigen en silencio. */
 export const whole = (s: string): number | null => { const t = s.replace(/[\s$]/g, ''); return !t ? null : /^(\d+|\d{1,3}(\.\d{3})+)$/.test(t) ? Number(t.replace(/\./g, '')) : NaN }
@@ -52,7 +64,7 @@ export function applyChanges(list: Product[], changes: Change[], categories: str
     const i = out.findIndex(p => p.slug === c.slug), old = out[i]
     if (c.isNew) { if (old || out.some(p => p.import_key === c.import_key)) throw new Error('PRODUCTO_DUPLICADO: ' + title({ ...EMPTY, ...c.set })); out.push({ ...EMPTY, ...c.set, slug: c.slug, import_key: c.import_key ?? c.slug, created_at: new Date().toISOString() }); continue }
     if (!old) throw new Error('PRODUCTO_INEXISTENTE')
-    if (c.remove) { if (sold(c.slug)) throw new Error('TIENE_HISTORIAL: ' + title(old)); out = out.filter(p => p !== old); continue }
+    if (c.remove) { if (FIELDS.some(k => k in c.was && !same(val(old, k), val(c.was, k)))) throw new Error('CAMBIO_MIENTRAS: ' + title(old)); if (sold(c.slug)) throw new Error('TIENE_HISTORIAL: ' + title(old)); out = out.filter(p => p !== old); continue }
     if (FIELDS.some(k => k in c.set && !same(val(old, k), val(c.was, k)))) throw new Error('CAMBIO_MIENTRAS: ' + title(old))
     out[i] = { ...old, ...pick(c.set, FIELDS.filter(k => k in c.set)) }
   }

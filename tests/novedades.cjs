@@ -21,7 +21,7 @@ async function advice(b) {
   await p.click('text=Empezar de nuevo'); assert.match(await p.innerText('.adv-top'), /Pregunta 1 de 3/i); assert.equal(await p.locator('.adv-opts .on').count(), 0); assert.deepEqual(p.errs, []); console.log('ok asesoramiento: no sé, volver, cambiar, presupuesto opcional, reiniciar y mensaje sin destinatario'); await p.context().close()
 }
 async function admin(b) {
-  const p = await open(b, 1440), before = await names(p); assert.equal(before.length, 6); await p.goto(U + '/admin'); await p.click('.adm-side >> text=Contenido'); await p.click('.chip >> text=Recién llegados')
+  const p = await open(b, 1440), before = await names(p); assert.equal(before.length, 6); await p.goto(U + '/admin'); await p.click('.adm-side button:has-text("Contenido")'); await p.click('.chip >> text=Recién llegados')
   await p.locator('.new-order >> text=Bajar').first().click(); await p.locator('.new-order [aria-label^=Quitar]').last().click(); await p.selectOption('[aria-label="Sumar un perfume"]', 'lattafa-khamrah'); await p.click('text=Guardar recién llegados'); await p.waitForSelector('text=Recién llegados guardados')
   await p.goto(U); await p.waitForSelector('.fresh'); const want = [before[1], before[0], ...before.slice(2, 5), 'Khamrah']; assert.deepEqual(await names(p), want, 'la portada respeta el orden del panel')
   await p.click('.fresh >> text=Ver novedades'); await p.waitForURL(/ver=nuevos/); await p.waitForSelector('.grid h3'); assert.deepEqual(await p.locator('.grid h3').allInnerTexts(), want); await p.goto(U); await p.click('.fresh li a >> nth=0'); await p.waitForURL(/\/producto\//); console.log('ok panel: ordenar, quitar y sumar se reflejan en la portada y en Ver novedades; abre la ficha')

@@ -104,6 +104,14 @@ create table public.stock_movements (          -- historial: toda baja o devoluc
 create index on public.stock_movements (product_id);
 create index on public.stock_movements (order_id);
 
+create table public.order_events (              -- historial del pedido: quién lo cambió, cuándo y de qué estado a cuál
+  id bigint generated always as identity primary key,
+  order_id uuid not null references public.orders(id) on delete cascade,
+  from_status text not null, to_status text not null, by_user uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index on public.order_events (order_id);
+
 create function public.touch() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at := now(); return new; end $$;
 create trigger touch before update on public.products for each row execute function public.touch();
@@ -144,13 +152,14 @@ alter table public.site_content enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.stock_movements enable row level security;
+alter table public.order_events enable row level security;
 alter table public.order_attempts enable row level security;   -- sin políticas: solo la usa create_order
 
-revoke all on public.admins, public.categories, public.products, public.site_content, public.orders, public.order_items, public.stock_movements, public.order_attempts from anon, authenticated;
+revoke all on public.admins, public.categories, public.products, public.site_content, public.orders, public.order_items, public.stock_movements, public.order_events, public.order_attempts from anon, authenticated;
 grant select on public.categories, public.products, public.site_content to anon, authenticated;
 grant insert, update, delete on public.categories, public.site_content to authenticated;
 -- Productos y pedidos no se escriben directo: solo a través de las funciones de abajo.
-grant select on public.orders, public.order_items, public.stock_movements to authenticated;
+grant select on public.orders, public.order_items, public.stock_movements, public.order_events to authenticated;
 
 create policy leer on public.categories for select to anon, authenticated using (true);
 create policy leer on public.site_content for select to anon, authenticated using (true);
@@ -163,6 +172,7 @@ create policy admin_upd on public.site_content for update to authenticated using
 create policy admin_del on public.site_content for delete to authenticated using ((select public.is_admin()));
 create policy admin_leer on public.orders for select to authenticated using ((select public.is_admin()));
 create policy admin_leer on public.order_items for select to authenticated using ((select public.is_admin()));
+create policy admin_leer on public.order_events for select to authenticated using ((select public.is_admin()));
 create policy admin_leer on public.stock_movements for select to authenticated using ((select public.is_admin()));
 
 -- ───────── Precios ─────────
@@ -196,10 +206,11 @@ begin
     -- mismas reglas que src/lib/checkout.ts
     if length(v_name) < 2 or p_delivery is null or p_delivery not in ('envio','retiro','dia') or (p_delivery <> 'retiro' and length(v_place) < 3) then raise exception 'DATOS_INCOMPLETOS'; end if;
     if not exists (select 1 from public.site_content where key = 'settings' and length(regexp_replace(coalesce(value->>'whatsapp', ''), '\D', '', 'g')) between 10 and 15) then raise exception 'SIN_DESTINATARIO'; end if;
-    -- freno contra abuso: 8 pedidos por origen cada 10 minutos y 30 por minuto en total
+    -- freno contra abuso: 8 pedidos por origen cada 10 minutos y 30 por minuto en total.
+    -- El origen solo se toma del encabezado que pone Cloudflare delante de Supabase. x-forwarded-for lo puede inventar cualquiera, así que no se usa.
     perform pg_advisory_xact_lock(7001);
     delete from public.order_attempts where created_at < now() - interval '10 minutes';
-    v_from := encode(sha256(convert_to(coalesce(v_head->>'cf-connecting-ip', split_part(v_head->>'x-forwarded-for', ',', 1)), 'UTF8')), 'hex');
+    v_from := encode(sha256(convert_to(v_head->>'cf-connecting-ip', 'UTF8')), 'hex');
     if v_from is not null and (select count(*) from public.order_attempts where origin = v_from) >= 8 then raise exception 'DEMASIADOS_PEDIDOS'; end if;
     if (select count(*) from public.orders where created_at > now() - interval '1 minute') >= 30 then raise exception 'DEMASIADOS_PEDIDOS'; end if;
 
@@ -250,14 +261,43 @@ begin
     select string_agg(i.title || case when p.stock is null then ' (stock sin cargar)' else ' (stock ' || p.stock || ', pedido ' || i.qty || ')' end, ', ')
       into v_bad from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order and (p.stock is null or p.stock < i.qty);
     if v_bad is not null then raise exception 'SIN_STOCK: %', v_bad; end if;
-    update public.products p set stock = p.stock - i.qty from public.order_items i where i.order_id = p_order and i.product_id = p.id;
+    update public.products p set stock = p.stock - i.qty from public.order_items i where i.order_id = p_order and i.product_id = p.id and p.stock is not null; -- least() ignora los nulos: sin esto, "a confirmar" pasaría a 99999
     insert into public.stock_movements (product_id, order_id, delta, reason) select product_id, p_order, -qty, 'venta confirmada' from public.order_items where order_id = p_order;
   elsif v.status = 'confirmado' then
-    update public.products p set stock = least(p.stock + i.qty, 99999) from public.order_items i where i.order_id = p_order and i.product_id = p.id;
-    insert into public.stock_movements (product_id, order_id, delta, reason) select i.product_id, p_order, i.qty, 'venta anulada' from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order and p.stock is not null;
+    update public.products p set stock = least(p.stock + i.qty, 99999) from public.order_items i where i.order_id = p_order and i.product_id = p.id and p.stock is not null; -- least() ignora los nulos: sin esto, "a confirmar" pasaría a 99999
+    insert into public.stock_movements (product_id, order_id, delta, reason) select i.product_id, p_order, case when p.stock is null then 0 else i.qty end, case when p.stock is null then 'venta anulada: el stock estaba a confirmar, no se sumaron ' || i.qty else 'venta anulada' end
+        from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order;
   end if;
   update public.orders set status = p_status, confirmed_at = case when p_status = 'confirmado' then now() end, confirmed_by = case when p_status = 'confirmado' then auth.uid() end where id = p_order;
+  insert into public.order_events (order_id, from_status, to_status, by_user) values (p_order, v.status, p_status, auth.uid());
   return p_status;
+end $$;
+
+-- ───────── Leer pedidos por páginas (solo administrador) ─────────
+-- Busca en todo el historial, no solo en lo que ya está en pantalla. p_before: último número recibido.
+create function public.plain(t text) returns text language sql immutable set search_path = '' as $$
+  select translate(lower(coalesce(t, '')), 'áàâãäéèêëíìîïóòôõöúùûüñç', 'aaaaaeeeeiiiiooooouuuunc')
+$$;
+create function public.orders_page(p_status text default null, p_q text default null, p_before bigint default null, p_limit int default 50) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := left(trim(regexp_replace(public.plain(p_q), '\s+', ' ', 'g')), 80); v jsonb; v_total bigint;
+begin
+  if not public.is_admin() then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
+  with f as materialized (
+    select o.* from public.orders o where (p_status is null or o.status = p_status)
+      and (v_q = '' or o.number::text = v_q or strpos(public.plain(o.customer_name || ' ' || coalesce(o.place, '')), v_q) > 0
+        or exists (select 1 from public.order_items i where i.order_id = o.id and strpos(public.plain(i.title), v_q) > 0))),
+  page as (select * from f where p_before is null or number < p_before order by number desc limit least(greatest(coalesce(p_limit, 50), 1), 100))
+  select (select count(*) from f), coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'number', p.number, 'status', p.status, 'customer_name', p.customer_name, 'delivery', p.delivery, 'place', p.place, 'tier', p.tier, 'units', p.units,
+      'retail_total', p.retail_total, 'total', p.total, 'savings', p.savings, 'created_at', p.created_at, 'confirmed_at', p.confirmed_at,
+      'items', (select jsonb_agg(jsonb_build_object('title', i.title, 'qty', i.qty, 'unit_price', i.unit_price, 'retail_price', i.retail_price, 'slug', pr.slug) order by i.id) from public.order_items i join public.products pr on pr.id = i.product_id where i.order_id = p.id),
+      'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.created_at) order by e.id), '[]') from public.order_events e where e.order_id = p.id)) order by p.number desc), '[]')
+    into v_total, v from page p;
+  return jsonb_build_object('total', v_total, 'rows', v);
+end $$;
+create function public.order_stats() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
+  return (select jsonb_build_object('all', count(*), 'pending', count(*) filter (where status = 'pendiente'), 'confirmed', count(*) filter (where status = 'confirmado'), 'sold', coalesce(sum(total) filter (where status = 'confirmado'), 0)) from public.orders);
 end $$;
 
 -- ───────── Guardar productos (solo administrador) ─────────
@@ -284,6 +324,8 @@ begin
         select * into v from public.products where slug = i->>'slug'; if not found then raise exception 'PRODUCTO_INEXISTENTE'; end if;
         if coalesce((i->>'remove')::boolean, false) then
           if exists (select 1 from public.order_items where product_id = v.id) then raise exception 'TIENE_HISTORIAL: %', v.brand || ' ' || v.name; end if;
+          -- al deshacer una importación, solo se quita si nadie lo editó después
+          if exists (select 1 from jsonb_object_keys(coalesce(i->'was', '{}')) k where to_jsonb(v)->k is distinct from i->'was'->k) then raise exception 'CAMBIO_MIENTRAS: %', v.brand || ' ' || v.name; end if;
           delete from public.products where id = v.id;
         else
           if exists (select 1 from jsonb_object_keys(v_set) k where to_jsonb(v)->k is distinct from coalesce(i->'was'->k, 'null')) then raise exception 'CAMBIO_MIENTRAS: %', v.brand || ' ' || v.name; end if;
@@ -300,9 +342,9 @@ begin
   return v_count;
 end $$;
 
-revoke all on function public.create_order(jsonb, uuid, int, text, text, text), public.set_order_status(uuid, text, text), public.save_products(jsonb), public.touch(), public.check_content(), public.image_ok(text), public.images_ok(text[]), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
+revoke all on function public.create_order(jsonb, uuid, int, text, text, text), public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.plain(text), public.touch(), public.check_content(), public.image_ok(text), public.images_ok(text[]), public.unit_price(public.products, int), public.tier_for(int) from public, anon, authenticated;
 grant execute on function public.create_order(jsonb, uuid, int, text, text, text) to anon, authenticated;
-grant execute on function public.set_order_status(uuid, text, text), public.save_products(jsonb), public.image_ok(text) to authenticated;
+grant execute on function public.set_order_status(uuid, text, text), public.save_products(jsonb), public.orders_page(text, text, bigint, int), public.order_stats(), public.image_ok(text) to authenticated;
 
 -- ───────── Imágenes ─────────
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

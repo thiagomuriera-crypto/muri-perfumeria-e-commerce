@@ -19,7 +19,9 @@ export interface Content {
 }
 export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
 export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }
-export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; place?: string | null; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[] }
+export interface Order { id: string; number: number; status: OrderStatus; customer_name: string | null; delivery: string; place?: string | null; tier: Tier; units: number; retail_total: number; total: number; savings: number; created_at: string; confirmed_at: string | null; items: OrderItem[]; /** Cambios de estado, del más viejo al más nuevo. */ events?: { from: OrderStatus; to: OrderStatus; at: string }[] }
+export interface OrderQuery { status?: OrderStatus; q?: string; before?: number; limit?: number }
+export interface OrderStats { all: number; pending: number; confirmed: number; sold: number }
 export interface OrderResult { number: number; tier: Tier; units: number; total: number; savings: number; items: OrderItem[] }
 export type Delivery = 'retiro' | 'envio' | 'dia'
 export interface OrderInfo { name: string; delivery: Delivery | ''; place: string }
