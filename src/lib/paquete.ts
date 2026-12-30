@@ -99,7 +99,7 @@ function shape(k: Section, v: unknown): boolean {
   if (Array.isArray(base)) return Array.isArray(v) && v.length <= 60 && v.every(x => !!x && typeof x === 'object' && !Array.isArray(x) && text(x) && ['title', 'text', 'image', 'image_mobile', 'q', 'a', 'value', 'label'].every(f => !(f in (base[0] ?? {})) || typeof (x as Obj)[f] === 'string') && (k !== 'banners' || Array.isArray((x as Obj).buttons)))
   return !!v && typeof v === 'object' && !Array.isArray(v) && text(v) && Object.entries(v).every(([f, x]) => !(f in (base as Obj)) || like((base as Obj)[f], x))
 }
-const TEXT = new Set(['brand', 'name', 'category']), LIST = new Set(['notes_top', 'notes_heart', 'notes_base', 'occasions', 'images']), FLAG = new Set(['offer_ok', 'active', 'featured', 'is_new', 'bestseller', 'photo_real']), NUM = new Set(['ml', 'price_retail', 'price_wholesale', 'price_advanced', 'offer_price', 'stock'])
+const TEXT = new Set(['brand', 'name', 'category']), LIST = new Set(['notes_top', 'notes_heart', 'notes_base', 'occasions', 'images']), FLAG = new Set(['offer_ok', 'active', 'featured', 'is_new', 'bestseller', 'photo_real', 'photo_ai']), NUM = new Set(['ml', 'price_retail', 'price_wholesale', 'price_advanced', 'offer_price', 'stock'])
 const fieldOk = (k: string, v: unknown) => TEXT.has(k) ? typeof v === 'string' : LIST.has(k) ? Array.isArray(v) && v.every(x => typeof x === 'string') : FLAG.has(k) ? typeof v === 'boolean' : v === null || typeof v === (NUM.has(k) ? 'number' : 'string')
 export async function open(b: Bytes): Promise<Opened> {
   const zipped = b[0] === 0x50 && b[1] === 0x4b, files = zipped ? unzip(b) : null; let raw: Obj
@@ -117,7 +117,7 @@ export async function open(b: Bytes): Promise<Opened> {
   const productos = list.map(p => {
     if (!p || typeof p !== 'object' || typeof p.slug !== 'string' || !/^[a-z0-9-]{2,120}$/.test(p.slug)) throw bad()
     const o = Object.fromEntries(FIELDS.map(k => [k, p[k] ?? (EMPTY as unknown as Obj)[k]])); if (FIELDS.some(k => !fieldOk(k, o[k]))) throw bad()
-    o.images = (o.images as string[]).map(u => inside.get(u) ?? u).filter(keep); if (!(o.images as string[]).length) o.photo_real = false
+    o.images = (o.images as string[]).map(u => inside.get(u) ?? u).filter(keep); if (!(o.images as string[]).length) o.photo_real = o.photo_ai = false
     return { slug: p.slug, import_key: typeof p.import_key === 'string' ? p.import_key.slice(0, 160) : p.slug, ...o }
   }) as unknown as Portable['productos']
   if (new Set(productos.map(p => p.slug)).size !== productos.length) throw bad()
@@ -141,7 +141,7 @@ export function compare(o: Opened, { data }: Current, replace: boolean, stock: b
     if (!old) { const dup = duplicateOf(b, data.products), hidden = b.active && gaps(b).length > 0, p = { ...b, active: b.active && !hidden }, e = dup ? `ya existe como ${title(dup)}` : productError(imgs(p), slugs) ?? ''; items.push({ p, isNew: true, fields: [], bad: e, hidden }); continue }
     const set: Obj = {}, now = old as unknown as Obj, src2 = b as unknown as Obj, fields: Item['fields'] = []
     for (const k of FIELDS) {
-      const link = k === 'photo_real' || k === 'photo_alt' ? 'images' : k === 'offer_ok' ? 'offer_price' : null, a = now[k] ?? (FLAG.has(k) ? false : null), v = src2[k]
+      const link = k === 'photo_real' || k === 'photo_ai' || k === 'photo_alt' ? 'images' : k === 'offer_ok' ? 'offer_price' : null, a = now[k] ?? (FLAG.has(k) ? false : null), v = src2[k]
       if (link) { if (link in set || replace && !none(src2[link]) && !eq(a, v) && !none(v)) set[k] = v; continue } // siguen a la foto o a la oferta que describen
       if (eq(a, v)) continue; if (none(v)) { kept++; continue }
       const fill = none(a); if (!fill && (!replace || k === 'stock' && !stock)) continue

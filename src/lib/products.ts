@@ -2,12 +2,12 @@
 import { cents } from './pricing.ts'
 import type { Product } from './types.ts'
 import { slugify, title } from './util.ts'
-export const FIELDS = ['brand', 'name', 'category', 'gender', 'family', 'concentration', 'ml', 'description', 'notes_top', 'notes_heart', 'notes_base', 'intensity', 'longevity', 'occasions', 'price_retail', 'price_wholesale', 'price_advanced', 'offer_price', 'offer_ok', 'stock', 'active', 'featured', 'is_new', 'bestseller', 'images', 'photo_real', 'photo_alt'] as const
+export const FIELDS = ['brand', 'name', 'category', 'gender', 'family', 'concentration', 'ml', 'description', 'notes_top', 'notes_heart', 'notes_base', 'intensity', 'longevity', 'occasions', 'price_retail', 'price_wholesale', 'price_advanced', 'offer_price', 'offer_ok', 'stock', 'active', 'featured', 'is_new', 'bestseller', 'images', 'photo_real', 'photo_ai', 'photo_alt'] as const
 type Field = typeof FIELDS[number]
 /** Un cambio lleva solo los campos tocados y el valor que se veía: si otro lo modificó (por ejemplo, una venta), se rechaza. */
 export interface Change { slug: string; import_key?: string; isNew?: boolean; remove?: boolean; was: Partial<Product>; set: Partial<Product> }
-export const EMPTY: Product = { slug: '', import_key: '', brand: '', name: '', category: 'arabes', gender: null, family: null, concentration: null, ml: null, description: null, notes_top: [], notes_heart: [], notes_base: [], intensity: null, longevity: null, occasions: [], price_retail: null, price_wholesale: null, price_advanced: null, offer_price: null, offer_ok: false, stock: null, active: false, featured: false, is_new: false, bestseller: false, images: [], photo_real: false, photo_alt: null }
-const MAX = { price: 99_999_999.99, stock: 99_999 }, val = (p: Partial<Product>, k: Field) => p[k] ?? (k === 'offer_ok' || k === 'photo_real' ? false : null), same = (a: unknown, b: unknown) => Number.isNaN(a) || Number.isNaN(b) ? Object.is(a, b) : JSON.stringify(a) === JSON.stringify(b)
+export const EMPTY: Product = { slug: '', import_key: '', brand: '', name: '', category: 'arabes', gender: null, family: null, concentration: null, ml: null, description: null, notes_top: [], notes_heart: [], notes_base: [], intensity: null, longevity: null, occasions: [], price_retail: null, price_wholesale: null, price_advanced: null, offer_price: null, offer_ok: false, stock: null, active: false, featured: false, is_new: false, bestseller: false, images: [], photo_real: false, photo_ai: false, photo_alt: null }
+const MAX = { price: 99_999_999.99, stock: 99_999 }, val = (p: Partial<Product>, k: Field) => p[k] ?? (k === 'offer_ok' || k === 'photo_real' || k === 'photo_ai' ? false : null), same = (a: unknown, b: unknown) => Number.isNaN(a) || Number.isNaN(b) ? Object.is(a, b) : JSON.stringify(a) === JSON.stringify(b)
 const pick = (p: Partial<Product>, ks: readonly Field[]) => Object.fromEntries(ks.map(k => [k, val(p, k)])) as Partial<Product>
 export function diff(a: Product, b: Product): Change | null { const ks = FIELDS.filter(k => !same(val(a, k), val(b, k))); return ks.length ? { slug: a.slug, was: pick(a, ks), set: pick(b, ks) } : null }
 export const creation = (p: Product): Change => ({ slug: p.slug, import_key: p.import_key, isNew: true, was: {}, set: pick(p, FIELDS) })
@@ -38,7 +38,10 @@ export const imageOk = (u: string) => /^img\/[\w-]+(\.[\w-]+)*\.(webp|png|jpe?g)
 export const gaps = (p: Pick<Product, 'price_retail' | 'stock'>) => [...p.price_retail == null ? ['sin precio'] : [], ...p.stock == null ? ['stock sin cargar'] : []]
 /** Publicar algo incompleto, o dejar sin precio algo publicado, se confirma aparte. */
 export const risky = (was: Product | null, now: Product) => now.active && (!was?.active ? gaps(now).length > 0 : was.price_retail != null && now.price_retail == null)
+/** Hay foto confirmada para mostrar. Puede ser ilustrativa: ver `drawn`. */
 export const realPhoto = (p: Product) => p.images.length > 0 && !!p.photo_real
+/** Se muestra, pero pasó por IA: lleva el aviso y no cuenta como foto real. */
+export const drawn = (p: Product) => realPhoto(p) && !!p.photo_ai
 
 const near = (a: unknown, b: unknown) => a == null || b == null || slugify(String(a)) === slugify(String(b))
 /** Misma marca y nombre, salvo que contenido o concentración los distingan claramente. */

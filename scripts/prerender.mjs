@@ -19,7 +19,7 @@ await page(CATALOG); for (const c of cats) await page(categoryMeta(c))
 await writeFile(`${out}/404.html`, base.replace(/<title>.*?<\/title>/, `<title>${esc(MISSING.title)}</title>`).replace('</head>', index ? '<meta name="robots" content="noindex">\n</head>' : '</head>'))
 for (const p of list) {
   // Sin precio ni disponibilidad: el archivo queda fijo y ellos cambian. La ficha los agrega al abrirse.
-  await page(productMeta(p), `<script type="application/ld+json">${JSON.stringify(productLd(p, site, false)).replace(/</g, '\\u003c')}</script>\n${p.photo_real && p.images[0] && (site || /^https?:/.test(p.images[0])) ? `<meta property="og:image" content="${esc(abs(p.images[0]))}">\n` : ''}`)
+  await page(productMeta(p), `<script type="application/ld+json">${JSON.stringify(productLd(p, site, false)).replace(/</g, '\\u003c')}</script>\n${p.photo_real && !p.photo_ai && p.images[0] && (site || /^https?:/.test(p.images[0])) ? `<meta property="og:image" content="${esc(abs(p.images[0]))}">\n` : ''}`)
 }
 await writeFile(`${out}/robots.txt`, index ? `User-agent: *\nDisallow: /admin\n${site ? `Sitemap: ${site}/sitemap.xml\n` : ''}` : '# Este sitio no se indexa: lo dice cada página (noindex). No se bloquea el paso para que los buscadores puedan leerlo.\nUser-agent: *\nAllow: /\n')
 if (!index) await writeFile(`${out}/_headers`, '/*\n  X-Robots-Tag: noindex, nofollow\n')

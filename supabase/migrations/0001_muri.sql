@@ -53,6 +53,7 @@ create table public.products (
   bestseller boolean not null default false,
   images text[] not null default '{}' check (public.images_ok(images)),
   photo_real boolean not null default false, -- false = la tienda no muestra las imágenes: falta confirmar que son de este perfume y que hay permiso
+  photo_ai boolean not null default false, -- imagen hecha o retocada con IA: la tienda avisa que es ilustrativa
   photo_alt text check (length(photo_alt) <= 160),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -317,7 +318,7 @@ end $$;
 -- Cada cambio trae solo los campos tocados ("set") y el valor que se veía ("was"). Si ese campo cambió, por ejemplo por una venta, se rechaza.
 create function public.save_products(p_items jsonb) returns int language plpgsql security definer set search_path = '' as $$
 declare i jsonb; v public.products; n public.products; v_set jsonb; v_count int := 0;
-  v_fields constant text[] := array['brand','name','category','gender','family','concentration','ml','description','notes_top','notes_heart','notes_base','intensity','longevity','occasions','price_retail','price_wholesale','price_advanced','offer_price','offer_ok','stock','active','featured','is_new','bestseller','images','photo_real','photo_alt'];
+  v_fields constant text[] := array['brand','name','category','gender','family','concentration','ml','description','notes_top','notes_heart','notes_base','intensity','longevity','occasions','price_retail','price_wholesale','price_advanced','offer_price','offer_ok','stock','active','featured','is_new','bestseller','images','photo_real','photo_ai','photo_alt'];
 begin
   if not public.is_admin() then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 3000 then raise exception 'PRODUCTO_INVALIDO'; end if;
@@ -329,7 +330,7 @@ begin
     begin
       if coalesce((i->>'isNew')::boolean, false) then
         insert into public.products select r.* from jsonb_populate_record(null::public.products,
-          '{"notes_top":[],"notes_heart":[],"notes_base":[],"occasions":[],"images":[],"offer_ok":false,"active":false,"featured":false,"is_new":false,"bestseller":false,"photo_real":false}'::jsonb || v_set
+          '{"notes_top":[],"notes_heart":[],"notes_base":[],"occasions":[],"images":[],"offer_ok":false,"active":false,"featured":false,"is_new":false,"bestseller":false,"photo_real":false,"photo_ai":false}'::jsonb || v_set
           || jsonb_build_object('id', gen_random_uuid(), 'slug', i->>'slug', 'import_key', coalesce(i->>'import_key', i->>'slug'), 'created_at', now(), 'updated_at', now())) r returning * into n;
         if n.stock is not null then insert into public.stock_movements (product_id, delta, reason) values (n.id, n.stock, 'alta'); end if;
       else
@@ -342,8 +343,8 @@ begin
         else
           if exists (select 1 from jsonb_object_keys(v_set) k where to_jsonb(v)->k is distinct from coalesce(i->'was'->k, 'null')) then raise exception 'CAMBIO_MIENTRAS: %', v.brand || ' ' || v.name; end if;
           n := jsonb_populate_record(v, v_set);
-          update public.products set (brand, name, category, gender, family, concentration, ml, description, notes_top, notes_heart, notes_base, intensity, longevity, occasions, price_retail, price_wholesale, price_advanced, offer_price, offer_ok, stock, active, featured, is_new, bestseller, images, photo_real, photo_alt)
-            = (n.brand, n.name, n.category, n.gender, n.family, n.concentration, n.ml, n.description, n.notes_top, n.notes_heart, n.notes_base, n.intensity, n.longevity, n.occasions, n.price_retail, n.price_wholesale, n.price_advanced, n.offer_price, n.offer_ok, n.stock, n.active, n.featured, n.is_new, n.bestseller, n.images, n.photo_real, n.photo_alt) where id = v.id;
+          update public.products set (brand, name, category, gender, family, concentration, ml, description, notes_top, notes_heart, notes_base, intensity, longevity, occasions, price_retail, price_wholesale, price_advanced, offer_price, offer_ok, stock, active, featured, is_new, bestseller, images, photo_real, photo_ai, photo_alt)
+            = (n.brand, n.name, n.category, n.gender, n.family, n.concentration, n.ml, n.description, n.notes_top, n.notes_heart, n.notes_base, n.intensity, n.longevity, n.occasions, n.price_retail, n.price_wholesale, n.price_advanced, n.offer_price, n.offer_ok, n.stock, n.active, n.featured, n.is_new, n.bestseller, n.images, n.photo_real, n.photo_ai, n.photo_alt) where id = v.id;
           if n.stock is distinct from v.stock then insert into public.stock_movements (product_id, delta, reason) values (v.id, coalesce(n.stock, 0) - coalesce(v.stock, 0), case when n.stock is null then 'stock sin cargar' when v.stock is null then 'carga de stock' else 'ajuste del panel' end); end if;
         end if;
       end if;

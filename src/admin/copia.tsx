@@ -42,7 +42,7 @@ export function CopyBox({ copy, more }: { copy: CopyState; more?: () => void }) 
     <div className="row"><button className="btn small" disabled={copy.busy} onClick={copy.make}>{copy.busy ? 'Preparando…' : 'Guardar una copia'}</button>{more && <button className="btn ghost small" onClick={more}>Abrir una copia</button>}</div></div>
 }
 
-const NAMES: Record<string, string> = { ...LABEL, brand: 'Marca', name: 'Nombre', description: 'Descripción', notes_top: 'Notas de salida', notes_heart: 'Notas de corazón', notes_base: 'Notas de fondo', intensity: 'Intensidad', longevity: 'Duración', occasions: 'Ocasiones', active: 'Publicado', featured: 'Destacado', is_new: 'Novedad', bestseller: 'Más vendido', images: 'Fotos', photo_real: 'Fotos confirmadas', photo_alt: 'Descripción de la foto' }
+const NAMES: Record<string, string> = { ...LABEL, brand: 'Marca', name: 'Nombre', description: 'Descripción', notes_top: 'Notas de salida', notes_heart: 'Notas de corazón', notes_base: 'Notas de fondo', intensity: 'Intensidad', longevity: 'Duración', occasions: 'Ocasiones', active: 'Publicado', featured: 'Destacado', is_new: 'Novedad', bestseller: 'Más vendido', images: 'Fotos', photo_real: 'Fotos confirmadas', photo_ai: 'Imagen ilustrativa', photo_alt: 'Descripción de la foto' }
 const show = (k: string, v: unknown) => v == null || v === '' || Array.isArray(v) && !v.length ? 'sin dato' : k === 'images' ? pics((v as string[]).length) : Array.isArray(v) ? v.join(', ') : /price/.test(k) ? money(v as number) : v === true ? 'sí' : v === false ? 'no' : String(v).length > 60 ? String(v).slice(0, 60) + '…' : String(v)
 
 export function CopyTab({ data, run, busy, copy }: { data: Data; run: Run; busy: boolean; copy: CopyState }) {

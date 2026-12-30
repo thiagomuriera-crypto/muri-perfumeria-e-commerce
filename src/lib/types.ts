@@ -4,7 +4,7 @@ export interface Product {
   gender: string | null; family: string | null; concentration: string | null; ml: number | null; description: string | null
   notes_top: string[]; notes_heart: string[]; notes_base: string[]; intensity: string | null; longevity: string | null; occasions: string[]
   price_retail: number | null; price_wholesale: number | null; price_advanced: number | null; offer_price: number | null; /** El dueño confirmó que la oferta es real y está vigente. */ offer_ok?: boolean
-  stock: number | null; active: boolean; featured: boolean; is_new: boolean; bestseller: boolean; images: string[]; /** Las imágenes cargadas son de este perfume y hay permiso para usarlas. Sin confirmar, la tienda no las muestra. */ photo_real?: boolean; /** Descripción de la foto para lectores de pantalla; vacía = marca y nombre. */ photo_alt?: string | null; created_at?: string
+  stock: number | null; active: boolean; featured: boolean; is_new: boolean; bestseller: boolean; images: string[]; /** Las imágenes cargadas son de este perfume y hay permiso para usarlas. Sin confirmar, la tienda no las muestra. */ photo_real?: boolean; /** Imagen hecha o retocada con IA: la tienda avisa que es ilustrativa y que el envase puede variar. */ photo_ai?: boolean; /** Descripción de la foto para lectores de pantalla; vacía = marca y nombre. */ photo_alt?: string | null; created_at?: string
 }
 export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }

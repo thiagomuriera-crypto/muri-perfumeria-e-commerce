@@ -14,7 +14,7 @@ export function productMeta(p: Product): Meta {
 }
 /** Sin reseñas ni puntajes: no hay. Precio y disponibilidad van solo con `live`, leídos en el momento: escritos en el archivo quedarían viejos con la primera venta. */
 export function productLd(p: Product, site: string, live: boolean) {
-  const m = productMeta(p), abs = (u: string) => /^https?:/.test(u) ? u : `${site}/${u}`, pics = p.photo_real ? p.images.filter(u => !u.startsWith('data:')) : []
+  const m = productMeta(p), abs = (u: string) => /^https?:/.test(u) ? u : `${site}/${u}`, pics = p.photo_real && !p.photo_ai ? p.images.filter(u => !u.startsWith('data:')) : []
   return { '@context': 'https://schema.org', '@type': 'Product', name: title(p), description: m.description, brand: { '@type': 'Brand', name: p.brand }, ...(site ? { url: site + m.path } : {}), ...(pics.length && (site || /^https?:/.test(pics[0])) ? { image: pics.map(abs) } : {}),
     ...(live && p.price_retail != null ? { offers: { '@type': 'Offer', priceCurrency: 'ARS', price: p.offer_price ?? p.price_retail, ...(site ? { url: site + m.path } : {}), ...(p.stock == null ? {} : { availability: `https://schema.org/${p.stock ? 'InStock' : 'OutOfStock'}` }) } } : {}) }
 }

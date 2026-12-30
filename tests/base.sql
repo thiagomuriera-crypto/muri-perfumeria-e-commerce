@@ -84,6 +84,8 @@ select pg_temp.falla($$select save_products('[{"slug":"prueba-uno","remove":true
 -- centavos: se guardan exactos y 49087.5 no choca con 49087.50
 select save_products('[{"slug":"lattafa-yara-moi","was":{"price_wholesale":49087.5},"set":{"price_wholesale":49087.55,"photo_alt":"Frasco y caja"}}]'), save_products('[{"slug":"lattafa-yara-moi","was":{"price_wholesale":49087.55},"set":{"price_wholesale":49087.50}}]');
 select pg_temp.igual((select price_wholesale::text||photo_alt from products where slug='lattafa-yara-moi'), '49087.50Frasco y caja', 'centavos y descripción de la foto se guardan exactos');
+select save_products('[{"slug":"lattafa-yara-moi","was":{"photo_ai":false},"set":{"photo_ai":true}}]');
+select pg_temp.igual((select photo_ai::text from products where slug='lattafa-yara-moi'), 'true', 'el aviso de imagen ilustrativa se guarda');
 select pg_temp.falla($$select save_products(jsonb_build_array(jsonb_build_object('slug','lattafa-yara-moi','set',jsonb_build_object('photo_alt',repeat('x',161)))))$$, 'CAMBIO_MIENTRAS');
 select pg_temp.falla($$select save_products(jsonb_build_array(jsonb_build_object('slug','lattafa-yara-moi','was','{"photo_alt":"Frasco y caja"}'::jsonb,'set',jsonb_build_object('photo_alt',repeat('x',161)))))$$, 'photo_alt_check');
 -- estado: no se pisa lo que cambió otra pantalla
