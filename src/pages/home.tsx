@@ -9,7 +9,7 @@ import { HOME } from '../lib/seo.ts'
 import type { Content, Product } from '../lib/types.ts'
 import { asset, buyable, money, newest, plural, safeUrl, title } from '../lib/util.ts'
 import { PRICE } from './catalog.tsx'
-import { visit } from '../lib/local.ts'
+import { turn } from '../lib/local.ts'
 import { useMeta } from './product.tsx'
 
 function Hero() {
@@ -21,13 +21,13 @@ function Hero() {
   // Solo avanza por su cuenta mientras el banner está a la vista; si la persona lo desliza o lo elige, deja de moverse.
   useEffect(() => { if (!run) return; const t = setInterval(() => { const b = box.current; if (b && !document.hidden && b.getBoundingClientRect().bottom > 160) go(i + 1) }, 7000); return () => clearInterval(t) }, [run, i])
   return <section className="hero" aria-roledescription="carrusel" aria-label="Destacados" onPointerEnter={e => { if (e.pointerType === 'mouse') setHold(true) }} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
-    <div className="slides" ref={box} onTouchMove={() => setPlay(false)} onWheel={e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) setPlay(false) }} onScroll={e => { const k = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); if (k !== i) setI(k) }}>{banners.map((b, k) => { const H = k ? 'h2' : 'h1', set = [b, ...b.more?.filter(m => m.image) ?? []], pic = set[visit() % set.length]; return <div className={`slide s${k % 3} ${b.dark ? 'dark' : ''} ${k === i ? 'on' : ''}`} key={k} role="group" aria-label={`${k + 1} de ${n}`} inert={k !== i}>
+    <div className="slides" ref={box} onTouchMove={() => setPlay(false)} onWheel={e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) setPlay(false) }} onScroll={e => { const k = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); if (k !== i) setI(k) }}>{banners.map((b, k) => { const H = k ? 'h2' : 'h1', pic = turn([b, ...b.more?.filter(m => m.image) ?? []]); return <div className={`slide s${k % 3} ${b.dark ? 'dark' : ''} ${k === i ? 'on' : ''}`} key={k} role="group" aria-label={`${k + 1} de ${n}`} inert={k !== i}>
       <picture><source media="(max-width: 1000px)" srcSet={asset(pic.image_mobile || pic.image)} /><img src={asset(pic.image)} alt="" width={2400} height={1000} fetchPriority={k ? 'low' : 'high'} loading={k ? 'lazy' : 'eager'} /></picture>
       <div className="wrap"><div className="hero-text"><H>{b.title}</H><p>{b.text}</p>
         {b.extra === 'escala' && <ol className={adv ? 'hero-scale' : 'hero-scale two'} aria-label="Precio según la cantidad total de perfumes">{tiers(adv).map(x => <li key={x.tier}><b>{x.range}</b>{x.name}</li>)}</ol>}
         {b.extra === 'nuevos' && fresh.length > 0 && <ul className="hero-new" aria-label="Nuevos ingresos">{fresh.map(p => <li key={p.slug}><Link to={`/producto/${p.slug}`}>{p.name}</Link></li>)}</ul>}
         <div className="row">{b.buttons.map((x, j) => <Link key={j} className={j ? 'btn line' : 'btn'} to={x.to}>{x.label}</Link>)}</div></div></div>
-      {pic.image.startsWith('img/hero-') && <small className="hero-illus">Imagen ilustrativa</small>}</div> })}</div>
+      {(pic.ai || pic.image.startsWith('img/hero-')) && <small className="hero-illus">Imagen ilustrativa</small>}</div> })}</div>
     {n > 1 && <div className={`hero-nav ${banners[i]?.dark ? 'dark' : ''} ${run ? 'run' : ''}`}><button className="hero-arrow" onClick={() => pick(i - 1)} aria-label="Banner anterior"><Icon n="left" /></button>{banners.map((_, k) => <button key={k} className={k === i ? 'pip on' : 'pip'} onClick={() => pick(k)} aria-label={`Ver banner ${k + 1}`} aria-current={k === i} />)}<button className="hero-arrow" onClick={() => pick(i + 1)} aria-label="Banner siguiente"><Icon n="right" /></button><button onClick={() => setPlay(v => !v)} aria-label={play ? 'Pausar los banners' : 'Reanudar los banners'}><Icon n={play ? 'pause' : 'play'} /></button></div>}
   </section>
 }
@@ -139,7 +139,7 @@ export function Home() {
   const brands = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), cats = categories.map((c, i) => ({ c, i, n: products.filter(p => p.category === c.slug).length })).sort((a, b) => b.n - a.n)
   return <><Hero />
     <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{i === 'years' ? <Link to="/#nosotros">{t}</Link> : t}</b><span>{d}</span></li>)}</ul>
-    <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => <Link key={c.slug} to={`/catalogo/${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp')} alt="" loading="lazy" /><small className="cat-illus">Imagen ilustrativa</small><span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link>)}</section>
+    <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => { const own = home.cat_images?.filter(x => x.slug === c.slug && x.image) ?? [], pic = own.length ? turn(own) : { image: i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp', ai: false }; return <Link key={c.slug} to={`/catalogo/${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(pic.image)} alt="" loading="lazy" />{(pic.ai || pic.image.startsWith('img/cat-')) && <small className="cat-illus">Imagen ilustrativa</small>}<span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link> })}</section>
     <section className="brands" aria-labelledby="t-marcas"><div className="wrap"><h2 id="t-marcas">Comprá por marca</h2><ul>{brands.map(([b, n]) => <li key={b}><Link to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}<small> {n}<span className="sr"> {n === 1 ? 'perfume' : 'perfumes'}</span></small></Link></li>)}</ul></div></section>
     {best.length > 0 && <section className="wrap sec" id="mas-elegidos"><div className="head"><h2>Los más elegidos</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div>
       <Rail label="Más vendidos">{best.map(p => <Card key={p.slug} p={p} />)}<Link className="rail-end" to="/catalogo"><Star /><b>Ver todo el catálogo</b>{plural(products.length)}</Link></Rail></section>}

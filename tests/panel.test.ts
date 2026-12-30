@@ -61,6 +61,7 @@ test('la versión real no se compila a medias ni con una clave secreta', () => {
 })
 test('el contenido no admite enlaces ni imágenes peligrosos', () => {
   const b = CONTENT.banners[0]; for (const to of ['javascript:alert(1)', '//malo.example', 'https://malo.example', '/\\malo.example', '']) assert.match(contentError('banners', [{ ...b, buttons: [{ label: 'x', to }] }]), /enlace interno/)
+  assert.equal(contentError('home', { ...CONTENT.home, cat_images: [{ slug: 'arabes', image: 'img/a.webp' }] }), ''); for (const m of [{ slug: '', image: 'img/a.webp' }, { slug: 'arabes', image: '' }, { slug: 'arabes', image: 'https://malo.example/x.png' }]) assert.match(contentError('home', { ...CONTENT.home, cat_images: [m] }), /imagen/)
   const mas = (image: string) => contentError('banners', [{ ...b, more: [{ image, image_mobile: '' }] }]); assert.equal(mas('img/hero-1.webp'), ''); assert.match(mas(''), /rotar/); assert.match(mas('https://malo.example/x.png'), /imagen/)
   assert.match(contentError('banners', [{ ...b, image: 'https://malo.example/x.png' }]), /imagen/); assert.match(contentError('home', { ...CONTENT.home, founder_photo: 'javascript:1' }), /imagen/); assert.match(contentError('faqs', [{ q: 'a', a: '' }]), /respuesta/)
 })

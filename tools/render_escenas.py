@@ -145,19 +145,27 @@ def sun(loc, target, power, color, angle=1.2):
     o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o)
     o.rotation_euler = (Vector(target)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
 
-def hero1(mobile):
+TRIO = {  # banner principal: izquierda, centro y derecha
+    '': ['lattafa-qaed-al-fursan', 'rayhaan-corium', 'lattafa-ejaazi'],
+    'b': ['lattafa-victoria', 'rasasi-hawas-verde', 'lattafa-angham-second-song'],
+    'c': ['lattafa-eternal-oud', 'jo-milano-game-of-spades-fullhouse', 'lattafa-al-nashama-caprice'],
+    'd': ['lattafa-nebras-pride', 'zimaya-tiramisu-caramel', 'lattafa-opulent-dubai']}
+BAJOS = ('lattafa-opulent-dubai', 'lattafa-victoria', 'lattafa-qaed-al-fursan')   # fotos apaisadas: a la misma altura quedarían más anchas
+ARABES = {'': ['lattafa-badee-al-oud-amethyst', 'lattafa-victoria'], 'b': ['rayhaan-corium', 'lattafa-ejaazi'],
+    'c': ['rasasi-hawas-verde', 'lattafa-angham-second-song'], 'd': ['zimaya-tiramisu-coco', 'lattafa-qaed-al-fursan']}
+def hero1(mobile, v=''):
     """MURI: el arco y la estrella del logo sobre bordó profundo."""
     reset(*(HM if mobile else HW)); world('#5a0612', .16)
     cyc(mat('pared', '#5c0411', .8), 3.4); gold = mat('oro', '#d19a63', .18, 1)
     floor = mesh('piso', [(-15, -14, .004), (15, -14, .004), (15, 1.9, .004), (-15, 1.9, .004)], [(0, 1, 2, 3)], mat('piso', '#4a030d', .22, 0, 0, 1.45, .6))
     pl = mat('plinto', '#6d0413', .35, 0, 0, 1.45, .5)
     plinth(pl, 1.05, .34, (0, .1, 0)); plinth(pl, .78, .62, (1.55, .5, 0))
-    perfume('rayhaan-corium', (0, -.45, .34), 1.95); perfume('lattafa-qaed-al-fursan', (-1.85, -.75, 0), 1.6); perfume('lattafa-ejaazi', (1.75, .05, .62), 1.35)
+    a, b, c = TRIO[v]; perfume(b, (0, -.45, .34), 1.95); perfume(a, (-1.85, -.75, 0), 1.6 if a in BAJOS else 1.75); perfume(c, (1.75, .05, .62), 1.15 if c in BAJOS else 1.35)
     arc(gold, 2.5, math.radians(186), math.radians(36), .04, (0, 1.5, 1.15)); star(gold, .42, (2.28, 1.35, 2.72), .06, (math.pi/2, 0, math.radians(-12)))
     area((-4, -3.4, 5), (0, 0, 1), 1.4, 420, '#ffe6cf', 3.4); area((4.2, -1.2, 2.6), (0, 0, 1.2), .6, 190, '#fff1e4', 4)
     area((0, 2.6, 5.4), (0, .4, .8), 2.2, 200, '#ffc79a'); area((.4, 1.2, .3), (0, 3.4, 2.0), 1.6, 80, '#ff9d72')
     area((1.5, -9, 3.2), (.5, 0, 1.6), 5, 150, '#ffdcb8')
-    view(mobile, 1.9, 1.56, 39, 50); save('hero-1-m' if mobile else 'hero-1')
+    view(mobile, 1.9, 1.56, 39, 50); save(f'hero-1{v}-m' if mobile else f'hero-1{v}')
 
 ESCALERA = {  # el banner mayorista rota: un juego de perfumes por visita
     '': ['lattafa-angham-second-song', 'lattafa-opulent-dubai', 'rasasi-hawas-verde', 'lattafa-nebras-pride'],
@@ -170,7 +178,7 @@ def hero2(mobile, v=''):
     cyc(mat('p', '#f3d6c1', .9), 3.2); cr = mat('cr', '#f0d5c1', .7); wn = mat('wn', '#6d0413', .35, 0, 0, 1.45, .5)
     for i, slug in enumerate(ESCALERA[v]):
         x, h = (i-1.5)*1.5, .14+i*.34; box3('esc', 1.505, 1.7, h, wn if i == 2 else cr, (x, .1, 0), 0, .012)
-        perfume(slug, (x, -.5, h), 1.2 if slug in ('lattafa-opulent-dubai', 'lattafa-victoria', 'lattafa-qaed-al-fursan') else 1.42)
+        perfume(slug, (x, -.5, h), 1.2 if slug in BAJOS else 1.42)
     sun((-5, -4.6, 5.4), (0, 0, 0), 1.55, '#fff0dc', 1.5)
     for k in range(5):   # sombra de ventana
         box3('som', .22, .05, 9, cr, (-8.2+k*1.5, -6.2, 0)).visible_camera = False
@@ -190,21 +198,22 @@ def hero3(mobile):
     area((-4, -3.4, 4.8), (0, 0, 1), 1, 330, '#fff2e2', 2.4); area((4.2, -1.6, 2.6), (0, 0, 1.2), .6, 140, '#fff', 4); area((0, 1.4, 5), (0, 2.8, 1.8), 2, 90, '#ffe0b8')
     view(mobile, 2.3, 1.42, 39, 60); save('hero-3-m' if mobile else 'hero-3')
 
-def cat(kind):
+def cat(kind, v=''):
     reset(1100, 900); world('#fff6ee' if kind == 'disenador' else '#7a1322', .5 if kind == 'disenador' else .4)
     if kind == 'arabes':
         cyc(mat('p', '#7a0a1c', .8), 2.4); g = mat('g', '#c9925f', .22, 1); plinth(mat('pl', '#8a1226', .5), 2.4, .2, (0, 0, 0))
-        perfume('lattafa-badee-al-oud-amethyst', (-.72, -.5, .2), 1.7); perfume('lattafa-victoria', (.98, -.8, .2), 1.3)
+        a, b = ARABES[v]; perfume(a, (-.72, -.5, .2), 1.7); perfume(b, (.98, -.8, .2), 1.3 if b in BAJOS else 1.45)
         arc(g, 1.9, math.radians(190), math.radians(20), .03, (0, 1.3, 1.2))
     else:
         cyc(mat('p', '#f3d3bc', .9), 2.4); plinth(mat('pl', '#fbe9db', .6), 2.4, .2, (0, 0, 0))
         perfume('montale-arabians-tonka', (-.5, -.5, .2), 1.5); perfume('jo-milano-game-of-spades-fullhouse', (.72, -.8, .2), 1.3)
     area((-3.6, -3, 4.6), (0, 0, 1), 1.2, 460 if kind == 'arabes' else 230, '#fff8f0', 3); area((4, -1.5, 2.4), (0, 0, 1.2), .6, 130 if kind == 'arabes' else 70, '#fff', 4)
-    cam((0, -8.5, 1.8), (0, 0, 1.25), 62); save('cat-'+kind)
+    cam((0, -8.5, 1.8), (0, 0, 1.25), 62); save('cat-'+kind+v)
 
 J = {}
 for n, fn in (('hero1', hero1), ('hero2', hero2), ('hero3', hero3)): J[n] = lambda fn=fn: fn(False); J[n+'m'] = lambda fn=fn: fn(True)
+for v in 'bcd': J['hero1'+v] = lambda v=v: hero1(False, v); J['hero1'+v+'m'] = lambda v=v: hero1(True, v); J['arabes'+v] = lambda v=v: cat('arabes', v)
 for v in 'bcd': J['hero2'+v] = lambda v=v: hero2(False, v); J['hero2'+v+'m'] = lambda v=v: hero2(True, v)
 J['arabes'] = lambda: cat('arabes'); J['disenador'] = lambda: cat('disenador')
 os.makedirs(OUT, exist_ok=True)
-for k in ([k for k in J if FOTOS or k[:6] not in ('hero2b', 'hero2c', 'hero2d')] if WHAT == 'all' else WHAT.split(',')): J[k]()
+for k in ([k for k in J if FOTOS or not k[:6] in ('hero1b', 'hero1c', 'hero1d', 'hero2b', 'hero2c', 'hero2d') and k[:7] not in ('arabesb', 'arabesc', 'arabesd')] if WHAT == 'all' else WHAT.split(',')): J[k]()

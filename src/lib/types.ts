@@ -8,14 +8,14 @@ export interface Product {
 }
 export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }
-export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos'; /** Otras imágenes para el mismo banner: se muestra una distinta en cada visita. */ more?: { image: string; image_mobile: string }[] }
+export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos'; /** Otras imágenes para el mismo banner: se muestra una distinta en cada visita. */ more?: { image: string; image_mobile: string; ai?: boolean }[]; /** Hecha o retocada con IA: lleva el aviso de imagen ilustrativa. */ ai?: boolean }
 export interface Content {
   settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; /** Transportista nacional: se nombra solo si aceptó perfumes con alcohol. */ carrier?: string; carrier_ok?: boolean; pickup_text: string; map_query: string; /** Activa la tarifa desde 6 unidades. Apagada, desde 3 rige siempre el mayorista. */ advanced_on?: boolean }
   banners: Banner[]
   faqs: { q: string; a: string }[]
   testimonials: { name: string; text: string; image: string; source: string; /** Hay permiso del cliente para publicarlo. */ ok?: boolean }[]
   stats: { value: string; label: string }[]
-  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string; url?: string }[]; about_points?: string[]; /** Depósito, despachos y videos (la imagen es la portada del video). */ media?: { image: string; label: string; url?: string }[]; /** Orden de los recién llegados (slugs). */ new_order?: string[] }
+  home: { wholesale_title: string; wholesale_text: string; advice_title: string; advice_text: string; about_title: string; about_text: string; founder_photo: string; business_photo: string; instagram_title: string; instagram_text: string; instagram_images: { image: string; label: string; url?: string }[]; about_points?: string[]; /** Depósito, despachos y videos (la imagen es la portada del video). */ media?: { image: string; label: string; url?: string }[]; /** Orden de los recién llegados (slugs). */ new_order?: string[]; /** Imágenes de las categorías. Con varias de la misma, se ve una distinta en cada visita. */ cat_images?: { slug: string; image: string; ai?: boolean }[] }
 }
 export type OrderStatus = 'pendiente' | 'confirmado' | 'cancelado'
 export interface OrderItem { title: string; qty: number; unit_price: number; retail_price?: number; slug?: string }

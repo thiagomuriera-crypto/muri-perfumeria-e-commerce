@@ -35,6 +35,7 @@ export function contentError<K extends keyof Content>(key: K, value: Content[K])
   const pics: string[] = []; JSON.stringify(value, (k, v) => { if (/^image|_photo$/.test(k) && typeof v === 'string' && v) pics.push(v); return v }); if (!pics.every(imageOk)) return 'Hay una imagen que no se subió desde el panel.'
   if (key === 'home') {
     const h = value as Content['home']
+    if (h.cat_images?.some(m => !m.slug || !m.image)) return 'Imágenes de las categorías: cada una necesita la categoría y la imagen.'
     for (const m of h.media ?? []) { if (!m.image) return 'Negocio, videos y despachos: cada elemento necesita una imagen.'; const e = link(m.url, m.label || 'Video'); if (e) return e }
     for (const m of h.instagram_images) { const e = link(m.url, m.label || 'Instagram'); if (e) return e }
   }

@@ -21,6 +21,6 @@ export const CONTENT: Content = {
   home: { wholesale_title: 'Armá tu combinación. El precio baja solo.', wholesale_text: 'No hace falta repetir modelo ni ser revendedor: cuenta el total de perfumes de tu pedido.',
     advice_title: '¿No sabés cuál elegir?', advice_text: 'Contanos qué buscás y te recomendamos por WhatsApp, de persona a persona.',
     about_title: 'Detrás de MURI está Thiago.', about_text: 'Vendemos perfumes árabes y de diseñador, y Thiago te asesora personalmente para que elijas con tranquilidad, compres uno o armes un pedido por mayor.',
-    about_points: ['Solo perfumes originales', 'Te decimos qué hay y qué no antes de coordinar el pago', 'Coordinamos el pago y la entrega por WhatsApp'], media: [],
+    about_points: ['Solo perfumes originales', 'Te decimos qué hay y qué no antes de coordinar el pago', 'Coordinamos el pago y la entrega por WhatsApp'], media: [], cat_images: [],
     founder_photo: '', business_photo: '', instagram_title: 'Aprendé de perfumes con nosotros', instagram_text: 'Novedades, comparaciones y consejos para elegir y usar mejor tus fragancias.', instagram_images: [], new_order: [] }
 }
