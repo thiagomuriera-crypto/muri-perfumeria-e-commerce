@@ -1,10 +1,12 @@
-"""Genera las imágenes ilustrativas de MURI (frascos genéricos, sin marca de terceros).
-Uso: python render_bottles.py <salida> <escena|all> [escala] [muestras]      Requiere: pip install bpy pillow"""
+"""Genera los fondos de los banners y las categorías de MURI. No dibuja frascos genéricos.
+Uso: python render_escenas.py <salida> <escena|all> [escala] [muestras] [carpeta de fotos]      Requiere: pip install bpy pillow
+Con la carpeta de fotos (<slug>.png recortadas) pone perfumes del catálogo en la escena; esas versiones NO van al repo público."""
 import bpy, math, sys, os
 from mathutils import Vector
 OUT, WHAT = sys.argv[1], sys.argv[2]
 SCALE = float(sys.argv[3]) if len(sys.argv) > 3 else 1
 SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 96
+FOTOS = sys.argv[5] if len(sys.argv) > 5 else ''
 
 def lin(h):
     h = h.lstrip('#'); h = h if len(h) == 6 else ''.join(x*2 for x in h); c = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
@@ -85,69 +87,21 @@ def arc(m, R, a0, a1, w, loc, rot=(math.pi/2, 0, 0)):
     sp.use_smooth = True
     o = bpy.data.objects.new('arc', cu); bpy.context.collection.objects.link(o); cu.materials.append(m); o.location = loc; o.rotation_euler = rot; return o
 
-SHAPES = {  # a, b, n(superelipse), seg, alto, hombro, tapa
-    'cubo':    dict(a=.62, b=.34, n=9,  seg=96, h=1.35, r=.10, cap='block'),
-    'torre':   dict(a=.42, b=.32, n=8,  seg=96, h=1.85, r=.08, cap='block'),
-    'cilindro':dict(a=.46, b=.46, n=2,  seg=96, h=1.55, r=.12, cap='cyl'),
-    'octogono':dict(a=.60, b=.40, n=2,  seg=8,  h=1.40, r=.14, cap='oct', flat=True),
-    'domo':    dict(a=.60, b=.32, n=5,  seg=96, h=1.55, r=.10, cap='ball', dome=True),
-    'petaca':  dict(a=.72, b=.30, n=3.2,seg=96, h=1.20, r=.22, cap='cyl'),
-    'facetado':dict(a=.54, b=.42, n=2,  seg=12, h=1.55, r=.18, cap='oct', flat=True, taper=.8),
-    'gota':    dict(a=.60, b=.42, n=2.2,seg=96, h=1.45, r=.10, cap='ball', drop=True),
-}
-def bottle(shape, liquid, cap=GOLD, glass='#ffffff', loc=(0, 0, 0), rot=0, s=1, opaque=None, fill=.80):
-    d = SHAPES[shape]; H, flat = d['h'], d.get('flat'); sec = section(d['a'], d['b'], d['n'], d['seg'])
-    before = set(bpy.data.objects)
-    def prof(z0, z1, inset, r):
-        out = []
-        for z, k in edge(z0, z1, r):
-            u = z/H; f = 1
-            if d.get('dome') and u > .6: f = math.sqrt(max(.0, 1-((u-.6)/.44)**2))*.72+.28
-            if d.get('drop'): f = .62+.38*math.sin(math.pi*min(1, u*.78+.24))**.8
-            if d.get('taper'): f = 1-(1-d['taper'])*abs(u-.45)*1.4
-            out.append((z, (k*f)-inset/d['a'], (k*f)-inset/d['b']))
-        return out
-    def dense(p):
-        q = []
-        for i in range(len(p)-1):
-            (z, a, b), (z2, a2, b2) = p[i], p[i+1]; n = 14 if z2-z > .3 else 1
-            for j in range(n): q.append((z+(z2-z)*j/n, a+(a2-a)*j/n, b+(b2-b)*j/n))
-        return q+[p[-1]]
-    def build(z0, z1, inset, r):
-        base = edge(z0, z1, r); zs = []
-        for i in range(len(base)-1):
-            z, k = base[i]; z2, k2 = base[i+1]; n = 22 if (z2-z > .3 and not flat) else 1
-            zs += [(z+(z2-z)*j/n, k+(k2-k)*j/n) for j in range(n)]
-        zs.append(base[-1]); out = []
-        for z, k in zs:
-            u = z/H; f = 1
-            if d.get('dome') and u > .55: f = .30+.70*math.sqrt(max(0, 1-((u-.55)/.46)**2))
-            if d.get('drop'): f = .45+.55*math.sin(math.pi*min(1, .22+u*.68))
-            if d.get('taper'): f = 1-(1-d['taper'])*u
-            out.append((z, k*f-inset/d['a'], k*f-inset/d['b']))
-        return out
-    if opaque:
-        loft('body', sec, build(0, H, 0, d['r']), mat('laca', opaque, .16, 0, 0, 1.5, 1), not flat, .012 if flat else 0)
-    else:
-        loft('glass', sec, build(0, H, 0, d['r']), mat('vidrio', glass, .0, 0, 1, 1.47), not flat, .012 if flat else 0)
-        loft('liq', sec, build(.13, H*fill, .055, d['r']*.6), mat('liq', liquid, 0, 0, 1, 1.36), not flat, .01 if flat else 0)
-    gm = mat('oro', GOLD, .2, 1); cm = mat('tapa', cap, .2, 1 if cap == GOLD else 0, 0, 1.5, 1)
-    circ = section(1, 1, 2, 64)
-    loft('cuello', circ, [(H-.03, .17, .17), (H+.10, .17, .17)], gm, True, .008)
-    loft('collar', circ, [(H-.005, .23, .23), (H+.045, .23, .23)], gm, True, .012)
-    z = H+.07; k = d['cap']
-    if k == 'block': loft('cap', section(.25, .22, 9, 96), [(zz+z, q, q) for zz, q in edge(0, .42, .04)], cm)
-    if k == 'cyl': loft('cap', circ, [(zz+z, q*.24, q*.24) for zz, q in edge(0, .46, .03)], cm)
-    if k == 'oct': loft('cap', section(.27, .27, 2, d['seg']), [(z, .92, .92), (z+.07, 1, 1), (z+.33, 1, 1), (z+.42, .72, .72)], cm, False, .01)
-    if k == 'ball':
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=.26, location=(0, 0, z+.22), segments=64, ring_count=32); o = bpy.context.object; o.data.materials.append(cm)
-        for p in o.data.polygons: p.use_smooth = True
-    # emblema: la estrella de MURI
-    yb = d['b']*(math.cos(math.pi/d['seg']) if d['seg'] == 8 else (.93 if d['seg'] == 12 else 1))
-    star(gm, .15, (0, -yb*1.0-.012, H*.44), .02)
-    root = bpy.data.objects.new('root', None); bpy.context.collection.objects.link(root)
-    for o in set(bpy.data.objects)-before-{root}: o.parent = root
-    root.location = loc; root.rotation_euler = (0, 0, math.radians(rot)); root.scale = (s, s, s); return root
+def perfume(slug, loc, h):
+    """Foto recortada de un perfume del catálogo (FOTOS/<slug>.png, fondo transparente), parada en la escena y con su sombra.
+    Sin la foto no se dibuja nada: nunca un frasco inventado."""
+    p = FOTOS and os.path.join(FOTOS, slug+'.png')
+    if not p: return
+    img = bpy.data.images.load(os.path.abspath(p)); w = h*img.size[0]/img.size[1]
+    m = bpy.data.materials.new(slug); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new
+    tx, em, tr, mx, out = N('ShaderNodeTexImage'), N('ShaderNodeEmission'), N('ShaderNodeBsdfTransparent'), N('ShaderNodeMixShader'), N('ShaderNodeOutputMaterial')
+    tx.image = img; tx.extension = 'CLIP'
+    for a, b in ((tx.outputs[0], em.inputs[0]), (tx.outputs[1], mx.inputs[0]), (tr.outputs[0], mx.inputs[1]), (em.outputs[0], mx.inputs[2]), (mx.outputs[0], out.inputs[0])): t.links.new(a, b)
+    me = bpy.data.meshes.new(slug); me.from_pydata([(-w/2, 0, 0), (w/2, 0, 0), (w/2, 0, h), (-w/2, 0, h)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new()
+    for k, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[k].uv = c
+    o = bpy.data.objects.new(slug, me); bpy.context.collection.objects.link(o); me.materials.append(m); o.location = loc
+    # Volumen que la cámara no ve: da la sombra de apoyo que una foto plana no tiene.
+    v = box3('vol', w*.86, .34, h*.8, mat('vol', '#201010', 1), (loc[0], loc[1]+.2, loc[2]+.004)); v.visible_camera = v.visible_glossy = False; return o
 
 def area(loc, target, size, power, color='#ffffff', sy=None):
     l = bpy.data.lights.new('a', 'AREA'); l.energy = power; l.color = lin(color)[:3]; l.size = size
@@ -198,9 +152,7 @@ def hero1(mobile):
     floor = mesh('piso', [(-15, -14, .004), (15, -14, .004), (15, 1.9, .004), (-15, 1.9, .004)], [(0, 1, 2, 3)], mat('piso', '#4a030d', .22, 0, 0, 1.45, .6))
     pl = mat('plinto', '#6d0413', .35, 0, 0, 1.45, .5)
     plinth(pl, 1.05, .34, (0, .1, 0)); plinth(pl, .78, .62, (1.55, .5, 0))
-    bottle('cubo', '#ffae92', GOLD, loc=(0, 0, .34), rot=-10, s=1.34)
-    bottle('gota', '#ffd27a', GOLD, loc=(-1.5, -.25, 0), rot=14, s=1.02)
-    bottle('torre', '#f0b49c', '#fcecdf', loc=(1.55, .45, .62), rot=-20, s=.92)
+    perfume('rayhaan-corium', (0, -.45, .34), 1.95); perfume('lattafa-qaed-al-fursan', (-1.85, -.75, 0), 1.6); perfume('lattafa-ejaazi', (1.75, .05, .62), 1.35)
     arc(gold, 2.5, math.radians(186), math.radians(36), .04, (0, 1.5, 1.15)); star(gold, .42, (2.28, 1.35, 2.72), .06, (math.pi/2, 0, math.radians(-12)))
     area((-4, -3.4, 5), (0, 0, 1), 1.4, 420, '#ffe6cf', 3.4); area((4.2, -1.2, 2.6), (0, 0, 1.2), .6, 190, '#fff1e4', 4)
     area((0, 2.6, 5.4), (0, .4, .8), 2.2, 200, '#ffc79a'); area((.4, 1.2, .3), (0, 3.4, 2.0), 1.6, 80, '#ff9d72')
@@ -208,30 +160,29 @@ def hero1(mobile):
     view(mobile, 1.9, 1.56, 39, 59); save('hero-1-m' if mobile else 'hero-1')
 
 def hero2(mobile):
-    """Mayorista: seis perfumes distintos en escalera; los escalones 3 y 6 marcan los cambios de precio."""
+    """Mayorista: cuatro perfumes del catálogo en escalera; el tercer escalón marca el cambio de precio."""
     reset(*(HM if mobile else HW)); world('#fff3e8', .5)
     cyc(mat('p', '#f3d6c1', .9), 3.2); cr = mat('cr', '#f0d5c1', .7); wn = mat('wn', '#6d0413', .35, 0, 0, 1.45, .5)
-    six = [('cilindro', '#f0a9a0', GOLD), ('petaca', '#e3a04a', '#6d0413'), ('cubo', '#a51c34', GOLD), ('torre', '#f3cfa0', '#4a0510'), ('domo', '#e6a59c', GOLD), ('gota', '#d98a35', GOLD)]
-    for i, (sh, l, c) in enumerate(six):
-        x, h = (i-2.5)*.98, .14+i*.27; box3('esc', .985, 1.7, h, wn if i in (2, 5) else cr, (x, .1, 0), 0, .012)
-        bottle(sh, l, c, loc=(x, -.12, h), rot=-12+i*3, s=.74 if sh in ('petaca', 'cubo') else .8)
+    row = ['lattafa-angham-second-song', 'lattafa-opulent-dubai', 'rasasi-hawas-verde', 'lattafa-nebras-pride']
+    for i, slug in enumerate(row):
+        x, h = (i-1.5)*1.5, .14+i*.34; box3('esc', 1.505, 1.7, h, wn if i == 2 else cr, (x, .1, 0), 0, .012)
+        perfume(slug, (x, -.5, h), 1.2 if slug == 'lattafa-opulent-dubai' else 1.42)
     sun((-5, -4.6, 5.4), (0, 0, 0), 1.55, '#fff0dc', 1.5)
     for k in range(5):   # sombra de ventana
         box3('som', .22, .05, 9, cr, (-8.2+k*1.5, -6.2, 0)).visible_camera = False
     area((-4, -4, 5), (0, 0, 1), 2, 90, '#fff8f0'); area((4.6, -2, 2.4), (0, 0, 1.2), .6, 70, '#fff', 4)
-    view(mobile, 2.5, 1.5, 33, 57); save('hero-2-m' if mobile else 'hero-2')
+    view(mobile, 2.5, 1.5, 30, 57); save('hero-2-m' if mobile else 'hero-2')
 
 def hero3(mobile):
-    """Novedades: una caja recién abierta sobre dorado."""
+    """Novedades: una caja de regalo sobre dorado. Sin perfumes, para no presentar como nuevo uno que no lo es."""
     reset(*(HM if mobile else HW)); world('#f6d9b8', .55)
     cyc(mat('p', '#d3a273', .85), 3.0); wn = mat('wn', '#6d0413', .4, 0, 0, 1.45, .4); cr = mat('cr', '#fcecdf', .85); gold = mat('oro', '#d9a570', .22, 1)
     star(mat('est', '#e3b98c', .5), 2.0, (0, 2.8, 1.95), .16)
     W, D, H, T = 1.75, 1.35, .92, .05
     for w, d, x, y in ((W, T, 0, -D/2), (W, T, 0, D/2), (T, D, -W/2, 0), (T, D, W/2, 0)): box3('caja', w, d, H, wn, (x, y, 0), 0, .012)
     box3('forro', W-.08, D-.08, .5, cr, (0, 0, .02), 0, .03); star(gold, .2, (0, -D/2-.04, H*.5), .02)
-    bottle('facetado', '#f2ae55', GOLD, loc=(0, 0, .52), rot=-10, s=1.12)
-    box3('tapa', W*.86, D*.9, .26, wn, (1.66, -.3, 0), -10, .02)
-    bottle('cilindro', '#f3b7a6', '#fcecdf', loc=(-1.6, -.35, 0), rot=12, s=.84); bottle('petaca', '#a3263b', GOLD, loc=(1.66, -.3, .26), rot=-20, s=.82)
+    box3('tapa', W+.08, D+.08, .3, wn, (0, 0, H-.12), 0, .02); box3('cinta', .2, D+.1, H+.2, gold, (.45, 0, 0), 0, .01)
+    for x, k in ((-1.75, .62), (1.8, .46)): box3('caja2', k*1.5, k*1.3, k, wn if x > 0 else cr, (x, -.2, 0), 12 if x < 0 else -14, .02); star(gold, k*.24, (x, -.2-k*.65-.05, k*.5), .02, (math.pi/2, 0, math.radians(12 if x < 0 else -14)))
     area((-4, -3.4, 4.8), (0, 0, 1), 1, 330, '#fff2e2', 2.4); area((4.2, -1.6, 2.6), (0, 0, 1.2), .6, 140, '#fff', 4); area((0, 1.4, 5), (0, 2.8, 1.8), 2, 90, '#ffe0b8')
     view(mobile, 2.3, 1.42, 39, 60); save('hero-3-m' if mobile else 'hero-3')
 
@@ -239,11 +190,11 @@ def cat(kind):
     reset(1100, 900); world('#fff6ee' if kind == 'disenador' else '#7a1322', .5 if kind == 'disenador' else .4)
     if kind == 'arabes':
         cyc(mat('p', '#7a0a1c', .8), 2.4); g = mat('g', '#c9925f', .22, 1); plinth(mat('pl', '#8a1226', .5), 2.4, .2, (0, 0, 0))
-        bottle('domo', '#ffc861', GOLD, loc=(-.75, 0, .2), rot=-8, s=1.1); bottle('facetado', '#ffd9a0', GOLD, loc=(.8, -.2, .2), rot=-18, s=.92)
+        perfume('lattafa-badee-al-oud-amethyst', (-.72, -.5, .2), 1.7); perfume('lattafa-victoria', (.98, -.8, .2), 1.3)
         arc(g, 1.9, math.radians(190), math.radians(20), .03, (0, 1.3, 1.2))
     else:
         cyc(mat('p', '#f3d3bc', .9), 2.4); plinth(mat('pl', '#fbe9db', .6), 2.4, .2, (0, 0, 0))
-        bottle('torre', '#eef2e6', '#d9d4cd', loc=(-.6, 0, .2), rot=-8, s=1.05); bottle('cubo', '#f0a9a0', '#6d0413', loc=(.75, -.3, .2), rot=-20, s=.92)
+        perfume('montale-arabians-tonka', (-.7, -.5, .2), 1.75); perfume('jo-milano-game-of-spades-fullhouse', (.88, -.8, .2), 1.5)
     area((-3.6, -3, 4.6), (0, 0, 1), 1.2, 460 if kind == 'arabes' else 230, '#fff8f0', 3); area((4, -1.5, 2.4), (0, 0, 1.2), .6, 130 if kind == 'arabes' else 70, '#fff', 4)
     cam((0, -8.5, 1.8), (0, 0, 1.25), 62); save('cat-'+kind)
 
