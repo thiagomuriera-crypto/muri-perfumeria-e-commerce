@@ -27,6 +27,7 @@ export function contentError<K extends keyof Content>(key: K, value: Content[K])
   }
   if (key === 'banners') for (const b of value as Content['banners']) {
     if (!b.title.trim() || !b.image) return 'Banners: cada uno necesita título e imagen.'
+    if (b.more?.some(m => !m.image)) return `${b.title}: a una de las imágenes para rotar le falta la imagen. Cargala o eliminala.`
     if (b.buttons.some(x => !x.label.trim() || !/^\/([^/\\]|$)/.test(x.to))) return `${b.title}: el botón necesita texto y un enlace interno que empiece con /, por ejemplo /catalogo.`
   }
   if (key === 'faqs' && (value as Content['faqs']).some(f => !f.q.trim() || !f.a.trim())) return 'Preguntas: cada una necesita pregunta y respuesta.'

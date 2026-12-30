@@ -159,19 +159,23 @@ def hero1(mobile):
     area((1.5, -9, 3.2), (.5, 0, 1.6), 5, 150, '#ffdcb8')
     view(mobile, 1.9, 1.56, 39, 50); save('hero-1-m' if mobile else 'hero-1')
 
-def hero2(mobile):
+ESCALERA = {  # el banner mayorista rota: un juego de perfumes por visita
+    '': ['lattafa-angham-second-song', 'lattafa-opulent-dubai', 'rasasi-hawas-verde', 'lattafa-nebras-pride'],
+    'b': ['zimaya-tiramisu-caramel', 'lattafa-qaed-al-fursan', 'jo-milano-game-of-spades-fullhouse', 'lattafa-badee-al-oud-amethyst'],
+    'c': ['lattafa-victoria', 'rayhaan-corium', 'lattafa-ejaazi', 'zimaya-tiramisu-coco'],
+    'd': ['lattafa-al-nashama-caprice', 'lattafa-eternal-oud', 'lattafa-mashrabya', 'montale-arabians-tonka']}
+def hero2(mobile, v=''):
     """Mayorista: cuatro perfumes del catálogo en escalera; el tercer escalón marca el cambio de precio."""
     reset(*(HM if mobile else HW)); world('#fff3e8', .5)
     cyc(mat('p', '#f3d6c1', .9), 3.2); cr = mat('cr', '#f0d5c1', .7); wn = mat('wn', '#6d0413', .35, 0, 0, 1.45, .5)
-    row = ['lattafa-angham-second-song', 'lattafa-opulent-dubai', 'rasasi-hawas-verde', 'lattafa-nebras-pride']
-    for i, slug in enumerate(row):
+    for i, slug in enumerate(ESCALERA[v]):
         x, h = (i-1.5)*1.5, .14+i*.34; box3('esc', 1.505, 1.7, h, wn if i == 2 else cr, (x, .1, 0), 0, .012)
-        perfume(slug, (x, -.5, h), 1.2 if slug == 'lattafa-opulent-dubai' else 1.42)
+        perfume(slug, (x, -.5, h), 1.2 if slug in ('lattafa-opulent-dubai', 'lattafa-victoria', 'lattafa-qaed-al-fursan') else 1.42)
     sun((-5, -4.6, 5.4), (0, 0, 0), 1.55, '#fff0dc', 1.5)
     for k in range(5):   # sombra de ventana
         box3('som', .22, .05, 9, cr, (-8.2+k*1.5, -6.2, 0)).visible_camera = False
     area((-4, -4, 5), (0, 0, 1), 2, 90, '#fff8f0'); area((4.6, -2, 2.4), (0, 0, 1.2), .6, 70, '#fff', 4)
-    view(mobile, 2.5, 1.5, 30, 50); save('hero-2-m' if mobile else 'hero-2')
+    view(mobile, 2.5, 1.5, 30, 50); save(f'hero-2{v}-m' if mobile else f'hero-2{v}')
 
 def hero3(mobile):
     """Novedades: una caja de regalo sobre dorado. Sin perfumes, para no presentar como nuevo uno que no lo es."""
@@ -200,6 +204,7 @@ def cat(kind):
 
 J = {}
 for n, fn in (('hero1', hero1), ('hero2', hero2), ('hero3', hero3)): J[n] = lambda fn=fn: fn(False); J[n+'m'] = lambda fn=fn: fn(True)
+for v in 'bcd': J['hero2'+v] = lambda v=v: hero2(False, v); J['hero2'+v+'m'] = lambda v=v: hero2(True, v)
 J['arabes'] = lambda: cat('arabes'); J['disenador'] = lambda: cat('disenador')
 os.makedirs(OUT, exist_ok=True)
-for k in (J if WHAT == 'all' else WHAT.split(',')): J[k]()
+for k in ([k for k in J if FOTOS or k[:6] not in ('hero2b', 'hero2c', 'hero2d')] if WHAT == 'all' else WHAT.split(',')): J[k]()

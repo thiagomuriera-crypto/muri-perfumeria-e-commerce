@@ -1,5 +1,5 @@
 // Encabezado, banners y beneficios. Uso: servidor en http://localhost:4173 y luego  node tests/portada.cjs
-const { seed, NEWS } = require('./demo.cjs')
+const { CONTENT } = require('../src/data/contenido.ts'), { seed, NEWS } = require('./demo.cjs')
 const { chromium } = require('playwright'), assert = require('assert/strict'), U = 'http://localhost:4173', ok = t => console.log('ok', t)
 const open = async (b, w, h, o = {}) => { const m = w < 760, c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: m, isMobile: m, ...o }), p = (await seed(c, { news: NEWS }), await c.newPage()); p.setDefaultTimeout(8000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(U); await p.waitForSelector('.hero'); return p }
 const idx = p => p.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(x => x.classList.contains('on')))
@@ -42,4 +42,14 @@ async function float(b, w, h) {
     assert.deepEqual(r.bad, [], `${u} a ${w}px`); assert.equal(r.shown, w >= 1280); if (!r.shown) assert.ok(r.head) }
   ok(`${w}px: WhatsApp ${w >= 1280 ? 'flotante en el margen, sin tapar nada' : 'en el encabezado, sin botón flotante'}`)
 }
-;(async () => { const b = await chromium.launch(); const r = await Promise.allSettled([layout(b, 320, 568), layout(b, 360, 640), layout(b, 390, 664), layout(b, 820, 1000), layout(b, 1024, 768), layout(b, 1200, 800), layout(b, 1440, 900), layout(b, 1920, 1000), swipe(b), auto(b), links(b), float(b, 390, 664), float(b, 1300, 800), float(b, 1440, 900), float(b, 1920, 1000)]); const bad = r.filter(x => x.reason); bad.forEach(x => console.error('FALLA', x.reason.message)); await b.close(); process.exit(bad.length ? 1 : 0) })()
+// El banner mayorista muestra otro juego de perfumes en cada visita, y no cambia al navegar dentro de la misma.
+async function rota(b) {
+  const more = ['1', '3'].map(n => ({ image: `img/hero-${n}.webp`, image_mobile: `img/hero-${n}-m.webp` })), banners = CONTENT.banners.map((x, i) => i === 1 ? { ...x, more } : x)
+  for (const [w, end] of [[1440, ''], [390, '-m']]) {
+    const c = await b.newContext({ viewport: { width: w, height: 800 }, reducedMotion: 'reduce' }); await seed(c, { banners }); const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message))
+    const now = async () => { await p.locator('.pip').nth(1).click(); const i = p.locator('.slide.s1 img'); await p.waitForFunction(() => document.querySelector('.slide.s1 img').currentSrc); return i.evaluate(e => e.currentSrc.split('/').pop()) }, seen = []
+    for (let n = 0; n < 4; n++) { await p.goto(U); await p.waitForSelector('.hero'); seen.push(await now()) }
+    assert.deepEqual(seen, ['2', '1', '3', '2'].map(n => `hero-${n}${end}.webp`)); await p.evaluate(() => { history.pushState({}, '', '/catalogo'); dispatchEvent(new PopStateEvent('popstate')) }); await p.waitForSelector('main h1'); await p.goBack(); await p.waitForSelector('.hero'); assert.equal(await now(), seen[3]); assert.deepEqual(errs, []); await c.close() }
+  ok('el banner mayorista rota en cada visita y queda quieto dentro de la misma')
+}
+;(async () => { const b = await chromium.launch(); const r = await Promise.allSettled([layout(b, 320, 568), layout(b, 360, 640), layout(b, 390, 664), layout(b, 820, 1000), layout(b, 1024, 768), layout(b, 1200, 800), layout(b, 1440, 900), layout(b, 1920, 1000), swipe(b), auto(b), links(b), rota(b), float(b, 390, 664), float(b, 1300, 800), float(b, 1440, 900), float(b, 1920, 1000)]); const bad = r.filter(x => x.reason); bad.forEach(x => console.error('FALLA', x.reason.message)); await b.close(); process.exit(bad.length ? 1 : 0) })()

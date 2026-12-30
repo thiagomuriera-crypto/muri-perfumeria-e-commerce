@@ -8,7 +8,7 @@ export interface Product {
 }
 export interface Category { slug: string; name: string; position: number }
 export interface Button { label: string; to: string }
-export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos' }
+export interface Banner { title: string; text: string; image: string; image_mobile: string; dark: boolean; buttons: Button[]; /** Dato extra bajo el texto: la escala mayorista o los últimos ingresos del catálogo. */ extra?: 'escala' | 'nuevos'; /** Otras imágenes para el mismo banner: se muestra una distinta en cada visita. */ more?: { image: string; image_mobile: string }[] }
 export interface Content {
   settings: { whatsapp: string; instagram_url: string; mercadolibre_url: string; ml_sales: string; ml_reputation: string; /** El dueño revisó ventas y reputación en su perfil. */ ml_confirmed?: boolean; bar: string[]; shipping_text: string; sameday_text: string; /** Transportista nacional: se nombra solo si aceptó perfumes con alcohol. */ carrier?: string; carrier_ok?: boolean; pickup_text: string; map_query: string; /** Activa la tarifa desde 6 unidades. Apagada, desde 3 rige siempre el mayorista. */ advanced_on?: boolean }
   banners: Banner[]

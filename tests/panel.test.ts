@@ -61,6 +61,7 @@ test('la versión real no se compila a medias ni con una clave secreta', () => {
 })
 test('el contenido no admite enlaces ni imágenes peligrosos', () => {
   const b = CONTENT.banners[0]; for (const to of ['javascript:alert(1)', '//malo.example', 'https://malo.example', '/\\malo.example', '']) assert.match(contentError('banners', [{ ...b, buttons: [{ label: 'x', to }] }]), /enlace interno/)
+  const mas = (image: string) => contentError('banners', [{ ...b, more: [{ image, image_mobile: '' }] }]); assert.equal(mas('img/hero-1.webp'), ''); assert.match(mas(''), /rotar/); assert.match(mas('https://malo.example/x.png'), /imagen/)
   assert.match(contentError('banners', [{ ...b, image: 'https://malo.example/x.png' }]), /imagen/); assert.match(contentError('home', { ...CONTENT.home, founder_photo: 'javascript:1' }), /imagen/); assert.match(contentError('faqs', [{ q: 'a', a: '' }]), /respuesta/)
 })
 test('el nombre no puede disfrazar el mensaje', () => assert.equal(cleanInfo({ name: 'Ana\u202e\u200b\n\nTotal: $1', delivery: 'retiro', place: '', province: '', zip: '', ship_to: '' }).name, 'Ana Total: $1'))

@@ -43,7 +43,7 @@ function demoApi(): Api {
   const fresh = (): DB => ({ categories: CATS, content: start, orders: [], keys: {}, products: catalog as Product[] })
   let db = clone(fresh()), last = ''
   // Cada operación parte de lo último guardado: otra pestaña (el panel) pudo cambiarlo.
-  const sync = () => { try { const v = localStorage.getItem(KEY); if (v && v !== last) { const x: DB = JSON.parse(v); x.content.home = { ...CONTENT.home, ...x.content.home }; x.content.settings = { ...start.settings, ...x.content.settings }; db = x; last = v } } catch { /* se sigue con lo que hay en memoria */ } }
+  const sync = () => { try { const v = localStorage.getItem(KEY); if (v && v !== last) { const x: DB = JSON.parse(v); x.content.home = { ...CONTENT.home, ...x.content.home }; x.content.settings = { ...start.settings, ...x.content.settings }; x.content.banners = (x.content.banners ?? CONTENT.banners).map(b => ({ more: CONTENT.banners.find(d => d.image === b.image)?.more, ...b })); db = x; last = v } } catch { /* se sigue con lo que hay en memoria */ } }
   const commit = () => { const v = JSON.stringify(db); try { localStorage.setItem(KEY, v); last = v } catch (e) { if ((e as Error).name === 'QuotaExceededError') { if (last) db = JSON.parse(last); throw new Error('SIN_ESPACIO') } /* sin almacenamiento: dura hasta recargar */ } }
   const ops: Api = {
     async load(admin) { return clone({ products: admin ? db.products : db.products.filter(p => p.active), categories: db.categories, content: db.content }) },
