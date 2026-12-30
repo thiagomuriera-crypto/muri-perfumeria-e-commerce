@@ -157,7 +157,7 @@ def hero1(mobile):
     area((-4, -3.4, 5), (0, 0, 1), 1.4, 420, '#ffe6cf', 3.4); area((4.2, -1.2, 2.6), (0, 0, 1.2), .6, 190, '#fff1e4', 4)
     area((0, 2.6, 5.4), (0, .4, .8), 2.2, 200, '#ffc79a'); area((.4, 1.2, .3), (0, 3.4, 2.0), 1.6, 80, '#ff9d72')
     area((1.5, -9, 3.2), (.5, 0, 1.6), 5, 150, '#ffdcb8')
-    view(mobile, 1.9, 1.56, 39, 59); save('hero-1-m' if mobile else 'hero-1')
+    view(mobile, 1.9, 1.56, 39, 50); save('hero-1-m' if mobile else 'hero-1')
 
 def hero2(mobile):
     """Mayorista: cuatro perfumes del catálogo en escalera; el tercer escalón marca el cambio de precio."""
@@ -171,7 +171,7 @@ def hero2(mobile):
     for k in range(5):   # sombra de ventana
         box3('som', .22, .05, 9, cr, (-8.2+k*1.5, -6.2, 0)).visible_camera = False
     area((-4, -4, 5), (0, 0, 1), 2, 90, '#fff8f0'); area((4.6, -2, 2.4), (0, 0, 1.2), .6, 70, '#fff', 4)
-    view(mobile, 2.5, 1.5, 30, 57); save('hero-2-m' if mobile else 'hero-2')
+    view(mobile, 2.5, 1.5, 30, 50); save('hero-2-m' if mobile else 'hero-2')
 
 def hero3(mobile):
     """Novedades: una caja de regalo sobre dorado. Sin perfumes, para no presentar como nuevo uno que no lo es."""
@@ -194,7 +194,7 @@ def cat(kind):
         arc(g, 1.9, math.radians(190), math.radians(20), .03, (0, 1.3, 1.2))
     else:
         cyc(mat('p', '#f3d3bc', .9), 2.4); plinth(mat('pl', '#fbe9db', .6), 2.4, .2, (0, 0, 0))
-        perfume('montale-arabians-tonka', (-.7, -.5, .2), 1.75); perfume('jo-milano-game-of-spades-fullhouse', (.88, -.8, .2), 1.5)
+        perfume('montale-arabians-tonka', (-.5, -.5, .2), 1.5); perfume('jo-milano-game-of-spades-fullhouse', (.72, -.8, .2), 1.3)
     area((-3.6, -3, 4.6), (0, 0, 1), 1.2, 460 if kind == 'arabes' else 230, '#fff8f0', 3); area((4, -1.5, 2.4), (0, 0, 1.2), .6, 130 if kind == 'arabes' else 70, '#fff', 4)
     cam((0, -8.5, 1.8), (0, 0, 1.25), 62); save('cat-'+kind)
 
