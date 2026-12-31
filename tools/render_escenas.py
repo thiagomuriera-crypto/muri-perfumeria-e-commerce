@@ -198,7 +198,7 @@ def hero3(mobile):
     area((-4, -3.4, 4.8), (0, 0, 1), 1, 330, '#fff2e2', 2.4); area((4.2, -1.6, 2.6), (0, 0, 1.2), .6, 140, '#fff', 4); area((0, 1.4, 5), (0, 2.8, 1.8), 2, 90, '#ffe0b8')
     view(mobile, 2.3, 1.42, 39, 60); save('hero-3-m' if mobile else 'hero-3')
 
-DISENADOR = {'': ['montale-arabians-tonka', 'jo-milano-game-of-spades-fullhouse'], 'b': ['calvin-klein-ck-one', 'montale-arabians-tonka'],
+DISENADOR = {'': ['montale-arabians-tonka', 'jo-milano-game-of-spades-fullhouse'], 'b': ['montale-arabians-tonka', 'calvin-klein-ck-one'],
     'c': ['jo-milano-game-of-spades-fullhouse', 'calvin-klein-ck-one']}
 def cat(kind, v=''):
     reset(1100, 900); world('#fff6ee' if kind == 'disenador' else '#7a1322', .5 if kind == 'disenador' else .4)
