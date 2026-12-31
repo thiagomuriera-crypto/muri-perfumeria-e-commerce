@@ -198,6 +198,8 @@ def hero3(mobile):
     area((-4, -3.4, 4.8), (0, 0, 1), 1, 330, '#fff2e2', 2.4); area((4.2, -1.6, 2.6), (0, 0, 1.2), .6, 140, '#fff', 4); area((0, 1.4, 5), (0, 2.8, 1.8), 2, 90, '#ffe0b8')
     view(mobile, 2.3, 1.42, 39, 60); save('hero-3-m' if mobile else 'hero-3')
 
+DISENADOR = {'': ['montale-arabians-tonka', 'jo-milano-game-of-spades-fullhouse'], 'b': ['calvin-klein-ck-one', 'montale-arabians-tonka'],
+    'c': ['jo-milano-game-of-spades-fullhouse', 'calvin-klein-ck-one']}
 def cat(kind, v=''):
     reset(1100, 900); world('#fff6ee' if kind == 'disenador' else '#7a1322', .5 if kind == 'disenador' else .4)
     if kind == 'arabes':
@@ -206,7 +208,7 @@ def cat(kind, v=''):
         arc(g, 1.9, math.radians(190), math.radians(20), .03, (0, 1.3, 1.2))
     else:
         cyc(mat('p', '#f3d3bc', .9), 2.4); plinth(mat('pl', '#fbe9db', .6), 2.4, .2, (0, 0, 0))
-        perfume('montale-arabians-tonka', (-.5, -.5, .2), 1.5); perfume('jo-milano-game-of-spades-fullhouse', (.72, -.8, .2), 1.3)
+        a, b = DISENADOR[v]; perfume(a, (-.5, -.5, .2), 1.3 if a == 'calvin-klein-ck-one' else 1.5); perfume(b, (.72, -.8, .2), 1.15 if b == 'calvin-klein-ck-one' else 1.3)
     area((-3.6, -3, 4.6), (0, 0, 1), 1.2, 460 if kind == 'arabes' else 230, '#fff8f0', 3); area((4, -1.5, 2.4), (0, 0, 1.2), .6, 130 if kind == 'arabes' else 70, '#fff', 4)
     cam((0, -8.5, 1.8), (0, 0, 1.25), 62); save('cat-'+kind+v)
 
@@ -215,5 +217,6 @@ for n, fn in (('hero1', hero1), ('hero2', hero2), ('hero3', hero3)): J[n] = lamb
 for v in 'bcd': J['hero1'+v] = lambda v=v: hero1(False, v); J['hero1'+v+'m'] = lambda v=v: hero1(True, v); J['arabes'+v] = lambda v=v: cat('arabes', v)
 for v in 'bcd': J['hero2'+v] = lambda v=v: hero2(False, v); J['hero2'+v+'m'] = lambda v=v: hero2(True, v)
 J['arabes'] = lambda: cat('arabes'); J['disenador'] = lambda: cat('disenador')
+for v in 'bc': J['disenador'+v] = lambda v=v: cat('disenador', v)
 os.makedirs(OUT, exist_ok=True)
-for k in ([k for k in J if FOTOS or not k[:6] in ('hero1b', 'hero1c', 'hero1d', 'hero2b', 'hero2c', 'hero2d') and k[:7] not in ('arabesb', 'arabesc', 'arabesd')] if WHAT == 'all' else WHAT.split(',')): J[k]()
+for k in ([k for k in J if FOTOS or not k[:6] in ('hero1b', 'hero1c', 'hero1d', 'hero2b', 'hero2c', 'hero2d') and k not in ('arabesb', 'arabesc', 'arabesd', 'disenadorb', 'disenadorc')] if WHAT == 'all' else WHAT.split(',')): J[k]()
