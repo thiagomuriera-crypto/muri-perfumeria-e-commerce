@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."; L=$(mktemp -d); T0=$SECONDS; bad=0; skip=0
 export MURI_CATALOGO=tests/datos/catalogo.json
 npm run build >"$L/build" 2>&1 || { tail -20 "$L/build"; echo "FALLA la compilación"; exit 1; }
 npm run build:preview >"$L/preview" 2>&1 || { tail -20 "$L/preview"; exit 1; }
+MURI_FRASCOS=tests/datos/frascos.json npx vite build --outDir dist-escenas >"$L/escenas0" 2>&1 || { tail -20 "$L/escenas0"; exit 1; }
 curl -s -o /dev/null localhost:4173 && { echo "El puerto 4173 está ocupado: cerrá ese servidor y volvé a probar."; exit 1; }
 node tests/servidor.cjs dist 4173 >/dev/null & W=$!; trap 'kill $W 2>/dev/null; rm -rf "$L"' EXIT; until curl -s -o /dev/null localhost:4173; do sleep .2; done
 grupo(){ local n=() k; for k in "$@"; do local name=${k%%=*}; ( t=$SECONDS; timeout 170 bash -c "${k#*=}" >"$L/$name" 2>&1; echo $? >"$L/$name.c"; echo $((SECONDS-t)) >"$L/$name.t" ) & n+=($!); done; wait "${n[@]}"
@@ -16,7 +17,7 @@ B(){ echo "$1=node tests/$1.cjs ${2:-}"; }
 grupo "unitarias=node --test --test-reporter=tap tests/*.test.ts" "base=bash tests/base.sh" "$(B rutas)" "$(B novedades)"
 grupo "$(B portada)" "$(B tarjetas)" "$(B confianza)"
 grupo "$(B mayorista)" "$(B carrito)"
-grupo "$(B preparacion)"
+grupo "$(B preparacion)" "$(B escenas)"
 grupo "$(B catalogo)" "$(B panel)"
 grupo "$(B produccion)" "$(B recorrido "${EXCEL:+\"$EXCEL\"}")"
 grupo "anchos=node tests/auditoria.cjs anchos" "enlaces=node tests/auditoria.cjs enlaces" "teclado=node tests/auditoria.cjs teclado"

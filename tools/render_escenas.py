@@ -145,13 +145,13 @@ def sun(loc, target, power, color, angle=1.2):
     o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o)
     o.rotation_euler = (Vector(target)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
 
-TRIO = {  # banner principal: izquierda, centro y derecha
-    '': ['lattafa-qaed-al-fursan', 'rayhaan-corium', 'lattafa-ejaazi'],
+TRIO = {  # banner principal: izquierda, centro y derecha. Solo perfumes a la venta
+    '': ['lattafa-qaed-al-fursan', 'rayhaan-corium', 'lattafa-khamrah'],
     'b': ['lattafa-victoria', 'rasasi-hawas-verde', 'lattafa-angham-second-song'],
-    'c': ['lattafa-eternal-oud', 'jo-milano-game-of-spades-fullhouse', 'lattafa-al-nashama-caprice'],
-    'd': ['lattafa-nebras-pride', 'zimaya-tiramisu-caramel', 'lattafa-opulent-dubai']}
+    'c': ['french-avenue-liquid-brun', 'lattafa-yara-rosa', 'lattafa-asad'],
+    'd': ['lattafa-nebras-pride', 'lattafa-yara-candy', 'lattafa-opulent-dubai']}
 BAJOS = ('lattafa-opulent-dubai', 'lattafa-victoria', 'lattafa-qaed-al-fursan')   # fotos apaisadas: a la misma altura quedarían más anchas
-ARABES = {'': ['lattafa-badee-al-oud-amethyst', 'lattafa-victoria'], 'b': ['rayhaan-corium', 'lattafa-ejaazi'],
+ARABES = {'': ['lattafa-badee-al-oud-amethyst', 'lattafa-victoria'], 'b': ['rayhaan-corium', 'lattafa-asad-bourbon'],
     'c': ['rasasi-hawas-verde', 'lattafa-angham-second-song'], 'd': ['zimaya-tiramisu-coco', 'lattafa-qaed-al-fursan']}
 def hero1(mobile, v=''):
     """MURI: el arco y la estrella del logo sobre bordó profundo."""
@@ -169,9 +169,9 @@ def hero1(mobile, v=''):
 
 ESCALERA = {  # el banner mayorista rota: un juego de perfumes por visita
     '': ['lattafa-angham-second-song', 'lattafa-opulent-dubai', 'rasasi-hawas-verde', 'lattafa-nebras-pride'],
-    'b': ['zimaya-tiramisu-caramel', 'lattafa-qaed-al-fursan', 'jo-milano-game-of-spades-fullhouse', 'lattafa-badee-al-oud-amethyst'],
-    'c': ['lattafa-victoria', 'rayhaan-corium', 'lattafa-ejaazi', 'zimaya-tiramisu-coco'],
-    'd': ['lattafa-al-nashama-caprice', 'lattafa-eternal-oud', 'lattafa-mashrabya', 'montale-arabians-tonka']}
+    'b': ['lattafa-yara-candy', 'lattafa-qaed-al-fursan', 'armaf-odyssey-mandarin-sky', 'lattafa-badee-al-oud-amethyst'],
+    'c': ['lattafa-victoria', 'rayhaan-corium', 'lattafa-khamrah', 'zimaya-tiramisu-coco'],
+    'd': ['bharara-king', 'armaf-odyssey-mandarin-sky', 'lattafa-mashrabya', 'montale-arabians-tonka']}
 def hero2(mobile, v=''):
     """Mayorista: cuatro perfumes del catálogo en escalera; el tercer escalón marca el cambio de precio."""
     reset(*(HM if mobile else HW)); world('#fff3e8', .5)
@@ -198,8 +198,7 @@ def hero3(mobile):
     area((-4, -3.4, 4.8), (0, 0, 1), 1, 330, '#fff2e2', 2.4); area((4.2, -1.6, 2.6), (0, 0, 1.2), .6, 140, '#fff', 4); area((0, 1.4, 5), (0, 2.8, 1.8), 2, 90, '#ffe0b8')
     view(mobile, 2.3, 1.42, 39, 60); save('hero-3-m' if mobile else 'hero-3')
 
-DISENADOR = {'': ['montale-arabians-tonka', 'jo-milano-game-of-spades-fullhouse'], 'b': ['montale-arabians-tonka', 'calvin-klein-ck-one'],
-    'c': ['jo-milano-game-of-spades-fullhouse', 'calvin-klein-ck-one']}
+DISENADOR = {'': ['montale-arabians-tonka', 'calvin-klein-ck-one']}   # los dos con stock
 def cat(kind, v=''):
     reset(1100, 900); world('#fff6ee' if kind == 'disenador' else '#7a1322', .5 if kind == 'disenador' else .4)
     if kind == 'arabes':
@@ -217,6 +216,5 @@ for n, fn in (('hero1', hero1), ('hero2', hero2), ('hero3', hero3)): J[n] = lamb
 for v in 'bcd': J['hero1'+v] = lambda v=v: hero1(False, v); J['hero1'+v+'m'] = lambda v=v: hero1(True, v); J['arabes'+v] = lambda v=v: cat('arabes', v)
 for v in 'bcd': J['hero2'+v] = lambda v=v: hero2(False, v); J['hero2'+v+'m'] = lambda v=v: hero2(True, v)
 J['arabes'] = lambda: cat('arabes'); J['disenador'] = lambda: cat('disenador')
-for v in 'bc': J['disenador'+v] = lambda v=v: cat('disenador', v)
 os.makedirs(OUT, exist_ok=True)
-for k in ([k for k in J if FOTOS or not k[:6] in ('hero1b', 'hero1c', 'hero1d', 'hero2b', 'hero2c', 'hero2d') and k not in ('arabesb', 'arabesc', 'arabesd', 'disenadorb', 'disenadorc')] if WHAT == 'all' else WHAT.split(',')): J[k]()
+for k in ([k for k in J if FOTOS or not k[:6] in ('hero1b', 'hero1c', 'hero1d', 'hero2b', 'hero2c', 'hero2d') and k not in ('arabesb', 'arabesc', 'arabesd')] if WHAT == 'all' else WHAT.split(',')): J[k]()

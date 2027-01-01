@@ -36,6 +36,9 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - Mercado Libre muestra ventas y reputación solo si hay enlace y se marcó que fueron revisadas. Un testimonio no se guarda sin confirmar el permiso.
 - El mapa usa solo la localidad. Si Google no responde, quedan la zona escrita y el enlace.
 
+## Portada animada
+Se activa al compilar con frascos recortados; sin ellos se ven los banners editables. Cómo sumar perfumes, fuentes de las notas y créditos: [PORTADA.md](PORTADA.md).
+
 ## Catálogo y fichas: cómo funciona
 - **Buscador:** ignora acentos, mayúsculas, signos y espacios de más. Busca en marca, nombre, género, familia, concentración, contenido y notas. Encabezado y catálogo usan la misma función (`finder` en `src/lib/util.ts`).
 - **Filtros:** dentro de un grupo suman; entre grupos se cruzan. Cada opción muestra cuántos perfumes quedarían. Viajan en la dirección, así que se pueden compartir. "Limpiar filtros" conserva la búsqueda y el orden.

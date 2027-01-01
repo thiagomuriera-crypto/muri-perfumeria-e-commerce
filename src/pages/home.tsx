@@ -11,6 +11,7 @@ import { asset, buyable, money, newest, plural, safeUrl, title } from '../lib/ut
 import { PRICE } from './catalog.tsx'
 import { turn } from '../lib/local.ts'
 import { useMeta } from './product.tsx'
+import { Cine, scenes } from './cine.tsx'
 
 function Hero() {
   const { content: { banners: all, home }, products, adv } = useStore(), box = useRef<HTMLDivElement>(null), [i, setI] = useState(0), [hold, setHold] = useState(false)
@@ -137,7 +138,9 @@ export function Home() {
   const count = new Map<string, number>(); products.forEach(p => count.set(p.brand, (count.get(p.brand) ?? 0) + 1))
   // Las marcas y la categoría con más perfumes van primero.
   const brands = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), cats = categories.map((c, i) => ({ c, i, n: products.filter(p => p.category === c.slug).length })).sort((a, b) => b.n - a.n)
-  return <><Hero />
+  const show = scenes(products)
+  // Portada animada si hay frascos recortados de perfumes a la venta; si no, los banners editables.
+  return <>{show.length ? <Cine list={show} /> : <Hero />}
     <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{i === 'years' ? <Link to="/#nosotros">{t}</Link> : t}</b><span>{d}</span></li>)}</ul>
     <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => { const own = home.cat_images?.filter(x => x.slug === c.slug && x.image) ?? [], pic = own.length ? turn(own) : { image: i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp', ai: false }; return <Link key={c.slug} to={`/catalogo/${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(pic.image)} alt="" loading="lazy" />{(pic.ai || pic.image.startsWith('img/cat-')) && <small className="cat-illus">Imagen ilustrativa</small>}<span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link> })}</section>
     <section className="brands" aria-labelledby="t-marcas"><div className="wrap"><h2 id="t-marcas">Comprá por marca</h2><ul>{brands.map(([b, n]) => <li key={b}><Link to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}<small> {n}<span className="sr"> {n === 1 ? 'perfume' : 'perfumes'}</span></small></Link></li>)}</ul></div></section>

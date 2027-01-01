@@ -8,5 +8,7 @@ export default defineConfig(({ mode }) => {
   // Las pruebas usan precios fijos (tests/datos): cambiar la lista real no las rompe. Nunca entra en una tienda real.
   const datos = process.env.MURI_CATALOGO; if (datos && (process.env.NETLIFY || process.env.MURI_REAL)) throw new Error('MURI_CATALOGO es solo para pruebas.')
   const fijo = { name: 'catalogo-de-prueba', enforce: 'pre' as const, load: (id: string) => datos && id.endsWith('/src/data/catalogo.json') ? readFileSync(datos, 'utf8') : undefined }
-  return { plugins: [react(), fijo], base: mode === 'preview' ? './' : '/', // Las tipografías van como archivo: la política de seguridad no admite fuentes incrustadas.
+  // Frascos recortados: fotos privadas que se suman al compilar, sin guardarlas en el repositorio.
+  const lista = process.env.MURI_FRASCOS, frascos = { name: 'frascos-privados', enforce: 'pre' as const, load: (id: string) => lista && id.endsWith('/src/data/frascos.ts') ? 'export const FRASCOS = ' + JSON.stringify(JSON.parse(readFileSync(lista, 'utf8'))) : undefined }
+  return { plugins: [react(), fijo, frascos], base: mode === 'preview' ? './' : '/', // Las tipografías van como archivo: la política de seguridad no admite fuentes incrustadas.
   build: { target: 'es2022', assetsInlineLimit: f => f.endsWith('.woff2') ? false : undefined } } })
