@@ -29,7 +29,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 ## Cómo se comporta lo que falta
 - **Sin verificar, no se muestra:** más vendidos, novedades (sección y banner), Instagram, Mercado Libre, testimonios y contadores aparecen solo al cargarlos en el panel. En su lugar, la portada muestra "Explorá el catálogo", con un perfume por marca. Con 3 o más marcados como destacados en el panel pasa a "Fragancias destacadas", sin decir que sean los más vendidos.
 - **Dos escalones:** 1 o 2 minorista; desde 3, mayorista para todo el pedido, también en 6, 11, 12 o más. Es la planilla del dueño, no una escala nueva. El código conserva un tercer escalón desde 6, **apagado**: aparece solo si se activa en Contenido y además hay precios cargados. La base exige lo mismo.
-- **Centavos:** los precios son los de la planilla, exactos. Se guardan como decimal exacto y se suman en centavos enteros, en la web y en la base. 17 mayoristas del catálogo traen medio centavo (por ejemplo, 45.740,625): eso no se puede cobrar y va al centavo más cercano, hacia arriba.
+- **Centavos:** los precios son los de la planilla, exactos. Se guardan como decimal exacto y se suman en centavos enteros, en la web y en la base. Una fracción de centavo no se puede cobrar: va al centavo más cercano, hacia arriba. La lista actual no trae centavos.
 - **Fotos:** sin foto autorizada se ve "Foto pendiente".
 - **Etapas:** `VITE_MURI_ETAPA` es obligatoria con base real. En `prueba`, WhatsApp nunca se abre, la tienda y el panel avisan que es una prueba y un candado pide clave. Solo `produccion` habilita el envío.
 - **Modo real:** lo que no tiene datos no aparece. Sin un WhatsApp válido no hay botones de WhatsApp, no se muestra el asesoramiento y no se puede enviar el pedido.
@@ -40,7 +40,7 @@ El objetivo actual es una **versión candidata para revisión**. No está public
 - **Buscador:** ignora acentos, mayúsculas, signos y espacios de más. Busca en marca, nombre, género, familia, concentración, contenido y notas. Encabezado y catálogo usan la misma función (`finder` en `src/lib/util.ts`).
 - **Filtros:** dentro de un grupo suman; entre grupos se cruzan. Cada opción muestra cuántos perfumes quedarían. Viajan en la dirección, así que se pueden compartir. "Limpiar filtros" conserva la búsqueda y el orden.
 - **Orden:** siempre por precio minorista; los empates van por nombre. No cambia al sumar perfumes al carrito.
-- **Stock:** sin dato = "Disponibilidad a confirmar" (se puede pedir); 0 = "Sin stock" (no se agrega); sin precio = "Consultar precio" (no se agrega).
+- **Stock:** sin dato = "Disponibilidad a confirmar" (se puede pedir); 0 = "Sin stock" (no se agrega), tenga o no precio; sin precio = "Consultar precio" (no se agrega). En el catálogo, 57 perfumes tienen los precios de la última lista del dueño y 16 no figuran en ella: van sin precio y con stock 0 hasta que el proveedor vuelva a tenerlos.
 - **Ficha:** escalones, mezcla y ahorro salen de `src/lib/pricing.ts`, igual que el carrito. Los datos sin verificar se nombran como pendientes, no se completan. De 73 perfumes, 14 tienen notas, género y familia; 41, contenido; 45, concentración.
 - **Buscadores (`src/lib/seo.ts`):** título y descripción propios por ficha y categoría. Cada categoría tiene su dirección (`/catalogo/arabes`); filtros y búsquedas apuntan a ella o a `/catalogo`. Una categoría nueva necesita volver a compilar para responder 200. Canónicas y `sitemap.xml` salen solo con `MURI_INDEX=1` y `SITE_URL` definitivo. En los datos estructurados no hay reseñas; precio y stock no se escriben en el archivo fijo, porque quedarían viejos: los agrega la ficha al abrirse, y solo en producción.
 
@@ -104,7 +104,9 @@ Un pedido guarda nombre, modalidad, localidad, provincia, código postal y prefe
 Si Manrope no llega en un segundo, esa visita usa la letra de espera y no la cambia después. Así nada se corre: 0 px con demoras de 0,6, 2 y 5 segundos en cinco anchos. A cambio, esa primera visita se ve con otra letra; la siguiente ya la tiene guardada.
 
 ## Pruebas
-Todo junto: `npm run revisar`. De a una, con `npm run build` y `node tests/servidor.cjs dist 4173`, que aplica las reglas de `netlify.toml`:
+Usan precios fijos de `tests/datos`, no los del catálogo: así una lista nueva no las rompe. Del catálogo real, `tests/catalogo.test.ts` revisa que sea coherente y que `supabase/seed.sql` diga lo mismo.
+
+Todo junto: `npm run revisar`. De a una, con `MURI_CATALOGO=tests/datos/catalogo.json npm run build` y `node tests/servidor.cjs dist 4173`, que aplica las reglas de `netlify.toml`:
 
 | Prueba | Cubre |
 |---|---|
@@ -130,10 +132,9 @@ Todo junto: `npm run revisar`. De a una, con `npm run build` y `node tests/servi
 ## Lista de lanzamiento
 **Datos del dueño**
 - [ ] Si más adelante quiere un tercer precio. Hoy no hace falta: desde 3 rige el mayorista.
-- [ ] Confirmar el redondeo del medio centavo en 17 precios mayoristas.
-- [ ] Hawas Ice: está dos veces en la planilla con datos distintos; decidir cuál vale. Hasta entonces dice "Consultar precio" y no se compra.
-- [ ] Precio de los otros 6 perfumes sin precio.
-- [ ] Stock real.
+- [x] Hawas Ice: resuelto con la última lista de precios del dueño.
+- [ ] 16 perfumes sin stock del proveedor: cargarles precio y unidades cuando vuelvan.
+- [ ] Stock real de los 57 con precio.
 - [ ] Más vendidos y novedades reales, con su orden.
 - [ ] Cargar el WhatsApp en el panel de la tienda real.
 - [ ] Transportista nacional que acepte perfumes con alcohol.

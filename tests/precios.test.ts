@@ -6,7 +6,7 @@ import { parseRows, plan } from '../src/lib/importer.ts'
 import { EMPTY } from '../src/lib/products.ts'
 import { linkMask, money, phoneMask, priceText, waLink } from '../src/lib/util.ts'
 import { CONTENT } from '../src/data/contenido.ts'
-import catalog from '../src/data/catalogo.json' with { type: 'json' }
+import catalog from './datos/catalogo.json' with { type: 'json' }
 import type { OrderInfo, Product } from '../src/lib/types.ts'
 const p = (r: number, w: number | null, a: number | null, o: number | null = null) => ({ price_retail: r, price_wholesale: w, price_advanced: a, offer_price: o })
 const all = catalog as Product[], real = all.filter(x => x.price_retail)

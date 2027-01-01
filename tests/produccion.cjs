@@ -1,7 +1,7 @@
 // Modo real sin cuentas: compila con una dirección ficticia y simula las respuestas de la base dentro del navegador.
 // Aplica la misma política de seguridad que netlify.toml. Uso:  node tests/produccion.cjs
 const { chromium } = require('playwright'), assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), { execSync } = require('child_process')
-const DB = 'https://prueba-local.supabase.co', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'muri-real-')), catalog = require('../src/data/catalogo.json'), { serve } = require('./servidor.cjs')
+const DB = 'https://prueba-local.supabase.co', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'muri-real-')), catalog = require('./datos/catalogo.json'), { serve } = require('./servidor.cjs')
 const flags = { 'lattafa-khamrah': 0, 'afnan-9pm': null, 'afnan-9pm-night-out': 2 }, products = catalog.map((p, i) => ({ ...p, id: String(i), active: true, is_new: p.slug in flags, bestseller: i < 7, stock: p.slug in flags ? flags[p.slug] : null }))
 const cats = [{ slug: 'arabes', name: 'Perfumes árabes', position: 1 }, { slug: 'disenador', name: 'Perfumes de diseñador', position: 2 }]
 // Panel real con una sesión simulada: sin permiso no entra; una falla de red o una sesión vencida no pierden lo escrito.

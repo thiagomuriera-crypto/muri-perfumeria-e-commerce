@@ -20,7 +20,7 @@ export function Search({ onDone, autoFocus, id }: { onDone?: () => void; autoFoc
     <Icon n="search" /><input id={id} type="search" autoComplete="off" autoFocus={autoFocus} placeholder="Buscá tu perfume" aria-label="Buscar perfumes" role="combobox" aria-expanded={show} aria-controls={id + '-list'} aria-activedescendant={i >= 0 ? `${id}-${i}` : undefined} value={q}
       onFocus={() => setOpen(true)} onChange={e => { setQ(e.target.value); setOpen(true); setI(-1) }} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(x + 1, top.length - 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setI(x => Math.max(x - 1, -1)) } if (e.key === 'Escape') setOpen(false) }} />
     {show && <div className="results" id={id + '-list'} role="listbox">
-      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><Thumb p={p} /><span><b>{p.name}</b>{p.brand}</span><em>{p.price_retail == null ? 'Consultar' : p.stock === 0 ? 'Sin stock' : money(unitPrice(p, 1)!)}</em></button>)}
+      {top.map((p, n) => <button type="button" role="option" id={`${id}-${n}`} aria-selected={n === i} key={p.slug} onClick={() => go(`/producto/${p.slug}`)}><Thumb p={p} /><span><b>{p.name}</b>{p.brand}</span><em>{p.stock === 0 ? 'Sin stock' : p.price_retail == null ? 'Consultar' : money(unitPrice(p, 1)!)}</em></button>)}
       {hits.length > 6 && <button type="submit" className="more">Ver los {hits.length} resultados</button>}
       {!hits.length && <p>No encontramos “{q}”. Probá con otra marca o nota.</p>}</div>}
   </form>

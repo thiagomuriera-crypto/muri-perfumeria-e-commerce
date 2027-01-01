@@ -53,7 +53,7 @@ const HowTo = () => { const { adv } = useStore(); return <section className="how
 /** Precio de un recién llegado, con la tarifa que ya tiene el pedido en curso. */
 function NewPrice({ p }: { p: Product }) {
   const { sum } = useStore(), now = unitPrice(p, sum.tier)
-  return now == null ? <span className="new-price">Consultar precio</span> : <span className="new-price"><Money v={now} /> <small>c/u</small>{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</span>
+  return now == null ? <span className="new-price">{p.stock === 0 ? '' : 'Consultar precio'}</span> : <span className="new-price"><Money v={now} /> <small>c/u</small>{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</span>
 }
 function Fresh({ list: [hot, ...rest] }: { list: Product[] }) {
   const { add, qtyOf, sum } = useStore(), q = qtyOf(hot.slug), full = (p: Product) => p.stock != null && qtyOf(p.slug) >= p.stock

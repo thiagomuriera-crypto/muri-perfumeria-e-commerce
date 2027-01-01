@@ -26,7 +26,7 @@ Producción va a necesitar otro lugar además del de prueba: conviene decidir lo
 | 3 | Crear el sitio de Netlify de prueba y darle acceso a este único repositorio | publicar la prueba | prueba |
 | 4 | Fusionar el PR 1 a `main`, o publicar la prueba desde la rama | elegir de dónde se compila | prueba |
 | 5 | Cargar el WhatsApp comercial en el panel de prueba | recibir pedidos de prueba | prueba |
-| 6 | Stock real, precio de los 7 perfumes a consultar y cuál fila de Hawas Ice vale | vender | producción |
+| 6 | Stock real de los 57 perfumes con precio | vender | producción |
 | 7 | Permiso escrito de las fotos, o fotos propias | reemplazar "Foto pendiente" | producción (puede salir sin fotos si lo decide) |
 | 8 | Transportista que acepte perfumes con alcohol | envíos nacionales | producción |
 | 9 | Textos legales, cambios y devoluciones, y cuánto tiempo se guardan los pedidos | cumplir y avisar | producción |
@@ -101,7 +101,7 @@ Tiene que terminar en `Todo en orden desde afuera`. Revisa rutas, 404, encabezad
 - [ ] Un pedido con cada modalidad queda en el panel y muestra el mensaje. **En la etapa de prueba WhatsApp nunca se abre.** El envío real se prueba recién en producción, con el dueño.
 - [ ] Pedidos de 2, 3 y 6 unidades: el total del mensaje es igual al del panel, con centavos.
 - [ ] Con stock "a confirmar" no se puede confirmar la venta. Con stock, descuenta una vez y anular lo devuelve.
-- [ ] Importar la planilla: tiene que decir **0 se actualizan, 72 sin cambios, 2 filas omitidas** (Hawas Ice).
+- [ ] Comprobar en Productos: 57 con precio y 16 sin precio, con stock 0.
 - [ ] Fotos: subir una propia, reemplazarla y deshacer. Un archivo que no es imagen se rechaza.
 - [ ] Freno de abuso: 9 pedidos seguidos desde la misma conexión; el noveno se rechaza. Depende de que llegue `cf-connecting-ip`.
 - [ ] Consola del navegador sin errores de política de contenido, con el mapa y las fotos a la vista.

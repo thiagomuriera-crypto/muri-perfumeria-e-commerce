@@ -14,7 +14,7 @@ create function auth.uid() returns uuid language sql stable as $$ select (nullif
 create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects(id uuid, bucket_id text, name text); alter table storage.objects enable row level security;
 grant usage on schema public, auth to anon, authenticated;
 S
-$Q -f supabase/migrations/0001_muri.sql; $Q -f supabase/seed.sql >/dev/null
+$Q -f supabase/migrations/0001_muri.sql; $Q -f tests/datos/seed.sql >/dev/null
 $Q -c "insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'); insert into public.admins values ('00000000-0000-0000-0000-000000000001'); update public.products set active=true;"
 export JWT=$(head -c 32 /dev/urandom | base64 | tr -d '=+/') PGRST_PORT=54397
 PGRST_DB_URI="postgres://authenticator@localhost:$P/postgres" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET="$JWT" PGRST_SERVER_PORT=$PGRST_PORT PGRST_LOG_LEVEL=error "$POSTGREST" >"$D/rest.log" 2>&1 & R=$!

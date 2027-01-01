@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
-import catalog from '../src/data/catalogo.json' with { type: 'json' }
+import catalog from './datos/catalogo.json' with { type: 'json' }
 import { configError } from '../src/lib/config.ts'
 import { cleanInfo } from '../src/lib/checkout.ts'
 import { contentError } from '../src/lib/content.ts'

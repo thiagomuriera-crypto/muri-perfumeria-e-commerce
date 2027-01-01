@@ -1,7 +1,7 @@
 // Copia de la preparación, precios y stock faltantes, y datos para buscadores. Sin navegador.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import catalog from '../src/data/catalogo.json' with { type: 'json' }
+import catalog from './datos/catalogo.json' with { type: 'json' }
 import { CONTENT } from '../src/data/contenido.ts'
 import { compare, current, mark, open, pack, portable, restore, unzip, zip, type Data, type Target } from '../src/lib/paquete.ts'
 import { applyChanges, gaps, risky } from '../src/lib/products.ts'

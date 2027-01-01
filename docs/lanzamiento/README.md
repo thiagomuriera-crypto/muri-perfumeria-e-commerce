@@ -13,24 +13,31 @@ Las mismas planillas se descargan, siempre al día, desde el panel. Se abren con
 
 | Archivo | Para qué | Cómo se carga |
 |---|---|---|
-| [stock.csv](stock.csv) | stock de los 73 perfumes, vacío | Panel, Importar. Vacío no cambia nada; 0 quiere decir que no hay |
-| [precios-faltantes.csv](precios-faltantes.csv) | minorista y mayorista de los 7 sin precio | Panel, Importar |
+| [stock.csv](stock.csv) | stock de los 73 perfumes: 16 en 0, el resto vacío | Panel, Importar. Vacío no cambia nada; 0 quiere decir que no hay |
+| [precios-faltantes.csv](precios-faltantes.csv) | minorista y mayorista de los 16 sin precio | Panel, Importar |
 | [fotos-pendientes.csv](fotos-pendientes.csv) | nombre exacto del archivo de cada foto | Panel, Fotos. Instrucciones en [FOTOS](../FOTOS.md) |
 
 El importador muestra qué va a cambiar antes de aplicar y se puede deshacer. De a uno también se puede: panel, Productos.
 
-## Los 7 sin precio
-Hoy dicen "Consultar precio" y no se pueden comprar.
+## Los 16 sin precio
+No figuran en la última lista porque el proveedor no los tiene. Dicen "Sin stock" y no se pueden comprar. Cuando vuelvan, cargar precio y unidades.
 
-| Perfume | Motivo |
-|---|---|
-| Armaf Club de Nuit Precieux IV | falta en la planilla |
-| Armaf Dunescape Dubai | falta en la planilla |
-| Lattafa Vintage Radio | falta en la planilla |
-| Maison Alhambra Alpine Homme Sport | falta en la planilla |
-| Maison Alhambra B.A.D Homme | falta en la planilla |
-| Rayhaan Obsidian | falta en la planilla |
-| Rasasi Hawas Ice | figura dos veces con valores distintos: elegir cuál vale |
+- Al Haramain Aqua Dubai
+- Armaf Club de Nuit Precieux
+- Armaf Club de Nuit Precieux IV
+- Armaf Dunescape Dubai
+- Armaf Odyssey Homme
+- Jo Milano Game of Spades Fullhouse
+- Lattafa Al Nashama Caprice
+- Lattafa Atlas
+- Lattafa Badee Al Oud Sublime
+- Lattafa Ejaazi
+- Lattafa Eternal Oud
+- Lattafa Vintage Radio
+- Maison Alhambra Alpine Homme Sport
+- Maison Alhambra Opulence Leather
+- Maison Alhambra Pink Eclipse
+- Zimaya Tiramisu Caramel
 
 ## Requisitos comerciales
 **Hacen falta para vender**
@@ -45,7 +52,7 @@ Hoy dicen "Consultar precio" y no se pueden comprar.
 
 **Se decide si se abre sin esto**
 - [ ] Fotos propias o con permiso. Sin foto se ve "Foto pendiente".
-- [ ] Precios de los 7 perfumes de arriba.
+- [ ] Precio y unidades de los 16 de arriba, cuando el proveedor los tenga.
 - [ ] Confirmar el redondeo del medio centavo en 17 precios mayoristas.
 
 **Opcional, oculto hasta cargarlo**

@@ -70,11 +70,11 @@ export function Card({ p }: { p: Product }) {
     <Link to={`/producto/${p.slug}`} className="card-img" tabIndex={-1} aria-hidden="true"><Photo p={p} />{p.offer_price ? <b className="tag">Oferta</b> : p.is_new ? <b className="tag soft">Nuevo</b> : null}</Link>
     <div className="card-body">
       <p className="brand">{p.brand}</p><h3><Link to={`/producto/${p.slug}`}>{p.name}</Link></h3><p className="meta">{meta || '\u00a0'}</p>
-      {now == null ? <p className="price ask">Consultar precio</p> : <>
+      {now == null ? <p className="price ask">{availability(p).t}</p> : <>
         <p className="price"><Money v={now} />{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</p>
         <p className={now < p.price_retail! ? 'price-note save' : 'price-note'}>{now < p.price_retail! ? <>Ahorrás {money(p.price_retail! - now)}<i> c/u</i></> : 'Precio por unidad'}</p>
         <dl className={a == null ? 'mini one' : 'mini'}><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd><Price v={w!} /></dd></div>{a != null && <div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd><Price v={a} /></dd></div>}</dl></>}
-      <Avail p={p} />
+      {(now != null || p.stock !== 0) && <Avail p={p} />}
       {!buyable(p) ? <Consult p={p} />
         : q ? <Qty value={q} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} />
         : <button className="btn small" onClick={e => add(p, 1, e.currentTarget)}><Icon n="plus" />Agregar</button>}

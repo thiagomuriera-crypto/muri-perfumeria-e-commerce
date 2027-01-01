@@ -12,4 +12,7 @@ case "$API$DB_URL" in *127.0.0.1*127.0.0.1*) ;; *) echo "No es la base local: no
 # pg_dump y psql de la misma versión que la base, los del propio contenedor.
 mkdir "$T/pg"; for k in psql pg_dump; do printf '#!/bin/sh\nexec docker exec -i supabase_db_muri-local %s "$@"\n' $k >"$T/pg/$k"; chmod +x "$T/pg/$k"; done
 export PG_BIN="$T/pg" IN_URL="postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+[ "$("$T/pg/psql" "$IN_URL" -Atc 'select count(*) from products')" = 73 ] || { echo "La semilla real no cargó los 73"; exit 1; }
+# De acá en más, precios fijos de prueba.
+{ echo 'truncate public.products cascade;'; cat tests/datos/seed.sql; } | "$T/pg/psql" "$IN_URL" -q -v ON_ERROR_STOP=1 >/dev/null
 node tests/supabase.cjs

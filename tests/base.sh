@@ -10,7 +10,7 @@ $Q -c "create role anon; create role authenticated; create schema auth; create s
  create function auth.uid() returns uuid language sql stable as \$\$ select nullif(current_setting('request.uid', true), '')::uuid \$\$;
  create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects(id uuid, bucket_id text, name text); alter table storage.objects enable row level security;
  grant usage on schema public, auth to anon, authenticated;"
-$Q -f supabase/migrations/0001_muri.sql; $Q -f supabase/seed.sql; $Q -At -f tests/base.sql
+$Q -f supabase/migrations/0001_muri.sql; $Q -f tests/datos/seed.sql; $Q -At -f tests/base.sql
 A="set request.uid='00000000-0000-0000-0000-000000000001';"; eq(){ [ "$1" = "$2" ] || { echo "FALLA $3: $1 <> $2"; exit 1; }; echo "ok $3"; }
 stock(){ $Q -At -c "select stock from products where slug='lattafa-khamrah'"; }
 pedir(){ $Q -At -c "select create_order('[{\"slug\":\"lattafa-khamrah\",\"qty\":$1}]', gen_random_uuid(), $((63000*$1)), 'Ana', 'retiro')->>'number'" | tail -1; }
@@ -30,8 +30,8 @@ $Q -c "update products set stock=5 where slug='lattafa-khamrah'"; V=$(pedir 2); 
 estado $V pendiente confirmado; $Q -c "update products set stock=null where slug='lattafa-khamrah'"; estado $V confirmado cancelado; eq "$(stock)|$($Q -At -c "select delta from stock_movements where order_id=(select id from orders where number=$V) order by id desc limit 1")" "|0" "con stock a confirmar la anulación queda anotada y no inventa unidades"
 estado $V cancelado confirmado || true; eq "$($Q -At -c "select status from orders where number=$V")" cancelado "sin stock cargado no se confirma"
 # la tienda y la base calculan el mismo precio para todo el catálogo
-node --input-type=module -e "import { toCent, unitPrice } from './src/lib/pricing.ts'; import { readFileSync } from 'node:fs'; for (const p of JSON.parse(readFileSync('src/data/catalogo.json', 'utf8')).filter(p => p.price_retail)) for (const o of [null, toCent(p.price_retail * .9)]) for (const t of [1, 2, 3]) console.log([p.slug, o ?? '', t, unitPrice({ ...p, offer_price: o }, t)].join('|'))" | sort > "$D/web.txt"
-$Q -At -v j="$(cat src/data/catalogo.json)" > "$D/base.txt" <<'SQL'
+node --input-type=module -e "import { toCent, unitPrice } from './src/lib/pricing.ts'; import { readFileSync } from 'node:fs'; for (const p of JSON.parse(readFileSync('tests/datos/catalogo.json', 'utf8')).filter(p => p.price_retail)) for (const o of [null, toCent(p.price_retail * .9)]) for (const t of [1, 2, 3]) console.log([p.slug, o ?? '', t, unitPrice({ ...p, offer_price: o }, t)].join('|'))" | sort > "$D/web.txt"
+$Q -At -v j="$(cat tests/datos/catalogo.json)" > "$D/base.txt" <<'SQL'
 select x->>'slug'||'|'||coalesce(trim_scale(o)::text,'')||'|'||t||'|'||trim_scale(public.unit_price(jsonb_populate_record(null::public.products, x || jsonb_build_object('offer_price', o)), t))
   from jsonb_array_elements(:'j'::jsonb) x, unnest(array[false, true]) k, lateral (select case when k then round((x->>'price_retail')::numeric * .9, 2) end o) y, generate_series(1,3) t where x->>'price_retail' is not null;
 SQL
@@ -39,7 +39,7 @@ sort -o "$D/base.txt" "$D/base.txt"; cmp "$D/web.txt" "$D/base.txt" && eq "$(( $
 # puesta en marcha en bases nuevas: administrador inicial, verificación, respaldo y recuperación
 nueva(){ $Q -c "create database $1" ; N="psql -h $D -p $P -U postgres -d $1 -v ON_ERROR_STOP=1 -q -At"; $N -c "create schema auth; create schema storage; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
  create function auth.uid() returns uuid language sql stable as \$\$ select null::uuid \$\$; create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects(id uuid, bucket_id text, name text); alter table storage.objects enable row level security;"; $N -f supabase/migrations/0001_muri.sql; }
-nueva uno; $N -f supabase/seed.sql; admin(){ sed "s/ESCRIBIR_CORREO_ACA/$1/" supabase/primer_admin.sql | $N -f - 2>&1 || true; }; dice(){ case "$1" in *"$2"*) echo "ok $3";; *) echo "FALLA $3: $1"; exit 1;; esac; }
+nueva uno; $N -f tests/datos/seed.sql; admin(){ sed "s/ESCRIBIR_CORREO_ACA/$1/" supabase/primer_admin.sql | $N -f - 2>&1 || true; }; dice(){ case "$1" in *"$2"*) echo "ok $3";; *) echo "FALLA $3: $1"; exit 1;; esac; }
 for x in "ESCRIBIR_CORREO_ACA|Falta escribir" "duenio@example.com|No hay un usuario confirmado"; do dice "$(admin "${x%|*}")" "${x#*|}" "administrador inicial: ${x#*|}"; done
 $N -c "insert into auth.users values (gen_random_uuid(),'duenio@example.com',now()),(gen_random_uuid(),'sin-confirmar@example.com',null)"; dice "$(admin sin-confirmar@example.com)" "No hay un usuario confirmado" "administrador inicial: no acepta un correo sin confirmar"
 admin Duenio@example.com >/dev/null; dice "$(admin duenio@example.com)" "Ya hay un administrador" "administrador inicial: no se repite"; eq "$($N -c 'select count(*) from admins')" 1 "administrador inicial: se asigna una sola vez"
