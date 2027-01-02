@@ -45,7 +45,7 @@ El panel está en `/admin`. En el modo real no hay ningún enlace público hacia
 Estado, pendientes y lista de lanzamiento: [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Reglas de negocio
-Escala según el total de perfumes: 1 o 2 minorista, desde 3 mayorista para todo el pedido, sin acumular. Una oferta se aplica solo si es más baja que el precio de la escala. Hay un tercer escalón preparado y apagado (panel, Contenido). `stock` vacío = "Disponibilidad a confirmar": se puede pedir, pero no confirmar la venta. El stock baja una sola vez al confirmar y vuelve si se anula.
+Escala según el total de perfumes: 1 o 2 minorista, desde 3 mayorista para todo el pedido, sin acumular. Una oferta se aplica solo si es más baja que el precio de la escala. Hay un tercer escalón preparado y apagado (panel, Contenido). El stock es opcional y la tienda no lo muestra: vacío, se vende sin llevar la cuenta. Si se carga, baja una sola vez al confirmar y vuelve si se anula; con 0, el perfume dice "Sin stock".
 
 ## Datos
 Los precios minorista y mayorista son los de las columnas de venta de la planilla, con sus centavos exactos; solo la fracción de centavo va al más cercano. El Excel de costos **no** está en el proyecto y los costos nunca se importan. Para regenerar el catálogo inicial: `python tools/catalogo_desde_excel.py archivo.xlsx`. Las notas olfativas de `tools/fichas_verificadas.json` salen de fichas publicadas por marcas y tiendas (diciembre 2026); revisarlas contra el envase. Las imágenes de `public/img` son escenas ambientales propias, rotuladas como ilustrativas; no representan ningún perfume (`tools/render_bottles.py`).

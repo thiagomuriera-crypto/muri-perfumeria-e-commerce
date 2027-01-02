@@ -85,7 +85,7 @@ export function Layout() {
   useEffect(() => { const id = loc.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); else if (how === 'POP') { const y = seen.get(loc.key) ?? 0; requestAnimationFrame(() => scrollTo(0, y)) } else if (how === 'PUSH') scrollTo(0, 0) }, [loc.pathname, loc.hash, loc.key]) // filtrar reemplaza la dirección y no mueve la página
   useEffect(() => { const f = () => { seen.set(loc.key, scrollY) }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [loc.key])
   return <><a className="skip" href="#contenido">Ir al contenido</a>
-    {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b>, no vende <u>Qué falta</u></summary><p>El catálogo y los precios salen de tu Excel. Todavía falta confirmar la disponibilidad y sumar las fotos reales de cada perfume. WhatsApp no se abre: te mostramos el destino y el mensaje.</p></details>}
+    {IS_DEMO && <details className="demo"><summary><b>Versión de prueba</b>, no vende <u>Qué falta</u></summary><p>El catálogo y los precios salen de tu Excel. WhatsApp no se abre: te mostramos el destino y el mensaje.</p></details>}
     {IS_STAGING && <details className="demo"><summary><b>Sitio de prueba</b>, no vende <u>Qué significa</u></summary><p>Los pedidos quedan solo en la base de prueba y WhatsApp no se abre. Usá datos inventados, no los de una persona real.</p></details>}
     <Header /><main id="contenido"><Outlet /></main><Footer /><Cart />{IS_TEST && <WaDraft />}
     <div className="toasts" role="status" popover="manual" ref={pop}>{toasts.map(t => <div key={t.id} className={t.big ? 'toast big' : 'toast'}>{t.big && <Star />}{t.text}</div>)}</div>

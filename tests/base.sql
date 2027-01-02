@@ -52,8 +52,9 @@ select pg_temp.falla($$select save_products('[{"slug":"lattafa-khamrah","was":{"
 select pg_temp.falla($$insert into admins values ('00000000-0000-0000-0000-000000000002')$$, 'permission denied');
 select pg_temp.falla($$select set_order_status(gen_random_uuid(),'pendiente','confirmado')$$, 'NO_AUTORIZADO');
 set request.uid='00000000-0000-0000-0000-000000000001';
-select pg_temp.falla($$select set_order_status((select id from orders where units=6),'pendiente','confirmado')$$, 'stock sin cargar');
-select save_products('[{"slug":"lattafa-yara-moi","was":{"stock":null},"set":{"stock":4}}]');
+-- sin stock cargado se confirma igual, no se inventan unidades y anular no suma lo que no se descontó
+select set_order_status((select id from orders where units=6),'pendiente','confirmado'); select pg_temp.igual((select stock from products where slug='lattafa-yara-moi'), null::int, 'sin stock cargado se confirma y sigue sin dato');
+select save_products('[{"slug":"lattafa-yara-moi","was":{"stock":null},"set":{"stock":4}}]'); select set_order_status((select id from orders where units=6),'confirmado','pendiente'); select pg_temp.igual((select stock from products where slug='lattafa-yara-moi'), 4, 'anular no suma lo que no se descontó'); select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 5, 'y devuelve lo que sí');
 select set_order_status((select id from orders where units=6),'pendiente','confirmado'), set_order_status((select id from orders where units=6),'pendiente','confirmado');
 select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 3, 'descuenta una vez'); select pg_temp.igual((select stock from products where slug='lattafa-yara-moi'), 0, 'stock a cero');
 select set_order_status((select id from orders where units=6),'confirmado','cancelado'); select pg_temp.igual((select stock from products where slug='lattafa-khamrah'), 5, 'anular devuelve stock');
@@ -93,7 +94,7 @@ select pg_temp.falla($$select set_order_status((select id from orders where unit
 select pg_temp.falla($$select set_order_status((select id from orders where units=6),'cancelado','enviado')$$, 'ESTADO_INVALIDO');
 select pg_temp.igual((select sum(delta)::int from stock_movements m join orders o on o.id=m.order_id where o.units=6), 0, 'venta y anulación se compensan en el historial');
 -- historial, páginas y reversión con el stock cambiado en el medio
-select pg_temp.igual((select string_agg(from_status||'>'||to_status, ' ' order by e.id) from order_events e join orders o on o.id=e.order_id where o.units=6), 'pendiente>confirmado confirmado>cancelado', 'cada cambio de estado queda registrado');
+select pg_temp.igual((select string_agg(from_status||'>'||to_status, ' ' order by e.id) from order_events e join orders o on o.id=e.order_id where o.units=6), 'pendiente>confirmado confirmado>pendiente pendiente>confirmado confirmado>cancelado', 'cada cambio de estado queda registrado');
 select pg_temp.igual((select (orders_page()->>'total')::int), (select count(*)::int from orders), 'la página informa el total real');
 select pg_temp.igual((select jsonb_array_length(orders_page(null, null, null, 1)->'rows')), 1, 'respeta el tamaño de página');
 select pg_temp.igual((select (orders_page('cancelado', 'KHÁMRAH')->>'total')::int >= 1), true, 'busca sin acentos ni mayúsculas en los perfumes');

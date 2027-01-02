@@ -49,7 +49,7 @@ function Simulator({ list }: { list: Product[] }) {
       {sum.units > 0 && <p className="sim-cart" aria-live="polite"><Icon n="bag" /><span>Este ejemplo no incluye lo que ya tenés en el carrito ({plural(sum.units)}). Si {u === 1 ? 'lo' : 'los'} agregás, tu pedido queda en <b>{plural(next.units)} a precio {tierName(next.tier).toLowerCase()}: {money(next.total)}</b>.</span></p>}
       <button className="btn wide" onClick={() => { pick.forEach(p => add(p)); setCartOpen(true) }}>{u === 1 ? 'Agregar este perfume' : `Agregar estos ${u} perfumes`}</button></div></div></section>
 }
-const steps = (adv: boolean) => [['Elegí tus perfumes', 'Combiná marcas y modelos como quieras.'], ['El precio baja solo', adv ? 'Con 3 pasás a mayorista. Con 6, a nuestro mejor precio.' : 'Con 3 perfumes, todo el pedido pasa a mayorista.'], ['Envianos el pedido', 'Se arma un mensaje de WhatsApp con todo el detalle.'], ['Coordinamos pago y entrega', 'Verificamos la disponibilidad y te confirmamos la venta.']]
+const steps = (adv: boolean) => [['Elegí tus perfumes', 'Combiná marcas y modelos como quieras.'], ['El precio baja solo', adv ? 'Con 3 pasás a mayorista. Con 6, a nuestro mejor precio.' : 'Con 3 perfumes, todo el pedido pasa a mayorista.'], ['Envianos el pedido', 'Se arma un mensaje de WhatsApp con todo el detalle.'], ['Coordinamos pago y entrega', 'Transferencia, efectivo, Mercado Pago o tarjeta con link de pago.']]
 const HowTo = () => { const { adv } = useStore(); return <section className="how" id="como-comprar"><div className="wrap"><h2>Cómo comprar</h2><ol>{steps(adv).map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol><Link className="btn" to="/catalogo">Armá tu pedido</Link></div></section> }
 /** Precio de un recién llegado, con la tarifa que ya tiene el pedido en curso. */
 function NewPrice({ p }: { p: Product }) {
@@ -124,7 +124,7 @@ function ZoneMap({ q }: { q: string }) {
 }
 function Delivery() {
   const { content: { settings: s } } = useStore(), q = zone(s.map_query)
-  return <section className="ship" id="envios"><div className="wrap"><div><h2>Cómo te llega</h2><ol>{[['truck', 'Envío nacional a cotizar', s.shipping_text + (s.carrier_ok && s.carrier?.trim() ? ` Transportista: ${s.carrier.trim()}.` : '')], ['bolt', 'Motomensajería', s.sameday_text], ['pin', 'Retiro en Remedios de Escalada', s.pickup_text]].map(([i, t, d]) => <li key={t}><Icon n={i} /><h3>{t}</h3><p>{d}</p></li>)}</ol></div>
+  return <section className="ship" id="envios"><div className="wrap"><div><h2>Cómo te llega</h2><ol>{[['truck', 'Envíos al interior', s.shipping_text + (s.carrier_ok && s.carrier?.trim() ? ` Transportista: ${s.carrier.trim()}.` : '')], ['bolt', 'Envío en el día', s.sameday_text], ['pin', 'Retiro en Remedios de Escalada', s.pickup_text]].map(([i, t, d]) => <li key={t}><Icon n={i} /><h3>{t}</h3><p>{d}</p></li>)}</ol></div>
     <div className="zone" id="ubicacion"><ZoneMap q={q} /><p>Es la zona aproximada. La dirección exacta te la pasamos por WhatsApp al coordinar el retiro.</p><div className="row"><WaButton className="btn small" text="Hola, MURI. Quiero coordinar un retiro en Remedios de Escalada.">Coordinar retiro</WaButton><a className="btn ghost small" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`} target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a></div></div></div></section>
 }
 

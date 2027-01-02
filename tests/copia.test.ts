@@ -54,9 +54,9 @@ test('archivos dañados, ajenos o rearmados se rechazan con su motivo; una foto 
 test('sigue leyendo los respaldos anteriores, con las fotos adentro', async () => {
   const d = full(), old = JSON.stringify({ app: 'muri', tipo: 'productos', version: 1, fecha: '2026-01-01', productos: portable(d).productos }), o = await open(new TextEncoder().encode(old) as Uint8Array<ArrayBuffer>); assert.equal(o.photos.size, 2); const t = shop(base()); t.d.categories = structuredClone(d.categories); await bring(o, t); assert.deepEqual(t.d.products.find(p => p.slug === K)!.images, [webp(1), webp(2)])
 })
-test('publicar sin precio o sin stock se avisa; un 0 es un dato', () => {
-  const p = all.find(x => x.slug === K)!, off = { ...p, active: false }; assert.deepEqual(gaps({ price_retail: null, stock: null }), ['sin precio', 'stock sin cargar']); assert.deepEqual(gaps({ price_retail: 1, stock: 0 }), [])
-  assert.equal(risky(off, p), true); assert.equal(risky(off, { ...p, stock: 0 }), false); assert.equal(risky(p, { ...p, price_retail: null }), true); assert.equal(risky(p, { ...p, price_wholesale: null }), false); assert.equal(risky(null, off), false)
+test('publicar sin precio se avisa; el stock es opcional', () => {
+  const p = all.find(x => x.slug === K)!, off = { ...p, active: false }; assert.deepEqual(gaps({ price_retail: null }), ['sin precio']); assert.deepEqual(gaps({ price_retail: 1 }), [])
+  assert.equal(risky(off, p), false); assert.equal(risky(off, { ...p, price_retail: null }), true); assert.equal(risky(off, { ...p, stock: 0 }), false); assert.equal(risky(p, { ...p, price_retail: null }), true); assert.equal(risky(p, { ...p, price_wholesale: null }), false); assert.equal(risky(null, off), false)
 })
 test('títulos y descripciones únicos; sin reseñas, y sin precio ni stock en el archivo fijo', () => {
   const l = [HOME, CATALOG, ...cats.map(categoryMeta), ...all.map(productMeta)]; for (const k of ['title', 'description', 'path'] as const) assert.equal(new Set(l.map(m => m[k])).size, l.length, k); assert.ok(l.every(m => m.description.length <= 160 && m.description.length > 50))

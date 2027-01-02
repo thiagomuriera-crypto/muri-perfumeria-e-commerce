@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Avail, Icon, Money, Price, Qty, useDialog } from '../components/ui.tsx'
+import { Icon, Money, Price, Qty, useDialog } from '../components/ui.tsx'
 import { CLIMAS, ESCENAS, NOTAS, type Escena } from '../data/escenas.ts'
 import { FRASCOS } from '../data/frascos.ts'
 import { unitPrice } from '../lib/pricing.ts'
@@ -32,7 +32,7 @@ function Info({ s, h1 }: { s: Scene; h1: ReactNode }) {
   const names = [...new Set(e.notas.map(n => NOTAS[n]))]
   return <div className="c-info">{h1}<p className="brand">{p.brand}{meta && <span> · {meta}</span>}</p><h2><Link to={`/producto/${p.slug}`}>{p.name}</Link></h2><p className="c-frase">{e.frase}</p>
     <p className="c-notas"><span className="sr">Algunas de sus notas: </span>{names.slice(0, 5).join(' · ')}</p>
-    <div className="c-compra"><div><p className="price"><Money v={now} />{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</p>{sum.tier === 1 && w != null && w < now && <p className="c-may">Desde 3 perfumes, <b><Price v={w} /></b> c/u</p>}<Avail p={p} /></div>
+    <div className="c-compra"><div><p className="price"><Money v={now} />{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</p>{sum.tier === 1 && w != null && w < now && <p className="c-may">Desde 3 perfumes, <b><Price v={w} /></b> c/u</p>}</div>
       <div className="row">{q ? <Qty value={q} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} /> : <button className="btn" onClick={ev => add(p, 1, ev.currentTarget)}><Icon n="bag" />Agregar al carrito</button>}<Link className="btn line" to={`/producto/${p.slug}`} aria-label={`Ver ficha de ${title(p)}`}>Ver ficha</Link></div></div></div>
 }
 /** Polvo de luz. Un solo lienzo para todas las escenas; se detiene fuera de pantalla y no existe con movimiento reducido. */

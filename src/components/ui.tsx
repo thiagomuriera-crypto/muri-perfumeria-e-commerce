@@ -58,7 +58,7 @@ export function Qty({ value, onChange, max, label }: { value: number; onChange: 
   const [blank, setBlank] = useState(false) // vaciar el campo para escribir otro número no quita el perfume
   return <div className="qty" role="group" aria-label={`Cantidad de ${label}`}><button type="button" onClick={() => { setBlank(false); onChange(value - 1) }} aria-label="Quitar uno"><Icon n="minus" /></button><input inputMode="numeric" aria-label="Cantidad" value={blank ? '' : value} onBlur={() => setBlank(false)} onChange={e => { const n = Number(e.target.value.replace(/\D/g, '').slice(0, 3)); setBlank(!n); if (n) onChange(n) }} /><button type="button" onClick={() => { setBlank(false); onChange(value + 1) }} disabled={value >= Math.min(max ?? 999, 999)} aria-label="Agregar uno"><Icon n="plus" /></button></div>
 }
-export function Avail({ p }: { p: Product }) { const a = availability(p); return <span className={'avail ' + a.k}>{a.t}</span> }
+export function Avail({ p }: { p: Product }) { return p.stock === 0 ? <span className="avail out">{availability(p)}</span> : null }
 
 /** Consultar por un perfume que no se puede agregar; sin WhatsApp, lleva a la ficha. */
 export const Consult = ({ p }: { p: Product }) => useWa().on ? <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}>Consultar</WaButton> : <Link className="btn ghost small" to={`/producto/${p.slug}`}>Ver ficha</Link>
@@ -70,11 +70,11 @@ export function Card({ p }: { p: Product }) {
     <Link to={`/producto/${p.slug}`} className="card-img" tabIndex={-1} aria-hidden="true"><Photo p={p} />{p.offer_price ? <b className="tag">Oferta</b> : p.is_new ? <b className="tag soft">Nuevo</b> : null}</Link>
     <div className="card-body">
       <p className="brand">{p.brand}</p><h3><Link to={`/producto/${p.slug}`}>{p.name}</Link></h3><p className="meta">{meta || '\u00a0'}</p>
-      {now == null ? <p className="price ask">{availability(p).t}</p> : <>
+      {now == null ? <p className="price ask">{availability(p)}</p> : <>
         <p className="price"><Money v={now} />{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</p>
         <p className={now < p.price_retail! ? 'price-note save' : 'price-note'}>{now < p.price_retail! ? <>Ahorrás {money(p.price_retail! - now)}<i> c/u</i></> : 'Precio por unidad'}</p>
         <dl className={a == null ? 'mini one' : 'mini'}><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd><Price v={w!} /></dd></div>{a != null && <div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd><Price v={a} /></dd></div>}</dl></>}
-      {(now != null || p.stock !== 0) && <Avail p={p} />}
+      {now != null && <Avail p={p} />}
       {!buyable(p) ? <Consult p={p} />
         : q ? <Qty value={q} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} />
         : <button className="btn small" onClick={e => add(p, 1, e.currentTarget)}><Icon n="plus" />Agregar</button>}

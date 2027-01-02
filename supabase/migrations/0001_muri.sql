@@ -256,6 +256,11 @@ begin
 end $$;
 
 -- ───────── Cambiar estado (solo administrador) ─────────
+-- Cuánto descontó del stock la última confirmación: es lo único que se devuelve al anular.
+create function public.taken(p_order uuid, p_product uuid) returns int language sql stable security definer set search_path = '' as $$
+  select coalesce((select -delta from public.stock_movements where order_id = p_order and product_id = p_product and reason = 'venta confirmada' order by id desc limit 1), 0)
+$$;
+revoke all on function public.taken(uuid, uuid) from public, anon, authenticated;
 -- Confirmar descuenta stock una sola vez; cancelar una venta confirmada lo devuelve.
 -- p_from: el estado que se veía en pantalla. Si otro ya lo cambió, no se pisa.
 create function public.set_order_status(p_order uuid, p_from text, p_status text) returns text language plpgsql security definer set search_path = '' as $$
@@ -271,14 +276,14 @@ begin
   -- siempre en el mismo orden: dos pedidos con los mismos perfumes no se traban entre sí
   perform 1 from public.products where id in (select product_id from public.order_items where order_id = p_order) order by id for update;
   if p_status = 'confirmado' then
-    select string_agg(i.title || case when p.stock is null then ' (stock sin cargar)' else ' (stock ' || p.stock || ', pedido ' || i.qty || ')' end, ', ')
-      into v_bad from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order and (p.stock is null or p.stock < i.qty);
+    select string_agg(i.title || ' (stock ' || p.stock || ', pedido ' || i.qty || ')', ', ')
+      into v_bad from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order and p.stock < i.qty; -- sin stock cargado (null) no se lleva la cuenta y se puede confirmar
     if v_bad is not null then raise exception 'SIN_STOCK: %', v_bad; end if;
     update public.products p set stock = p.stock - i.qty from public.order_items i where i.order_id = p_order and i.product_id = p.id and p.stock is not null; -- least() ignora los nulos: sin esto, "a confirmar" pasaría a 99999
-    insert into public.stock_movements (product_id, order_id, delta, reason) select product_id, p_order, -qty, 'venta confirmada' from public.order_items where order_id = p_order;
+    insert into public.stock_movements (product_id, order_id, delta, reason) select i.product_id, p_order, case when p.stock is null then 0 else -i.qty end, 'venta confirmada' from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order;
   elsif v.status = 'confirmado' then
-    update public.products p set stock = least(p.stock + i.qty, 99999) from public.order_items i where i.order_id = p_order and i.product_id = p.id and p.stock is not null; -- least() ignora los nulos: sin esto, "a confirmar" pasaría a 99999
-    insert into public.stock_movements (product_id, order_id, delta, reason) select i.product_id, p_order, case when p.stock is null then 0 else i.qty end, case when p.stock is null then 'venta anulada: el stock estaba a confirmar, no se sumaron ' || i.qty else 'venta anulada' end
+    update public.products p set stock = least(p.stock + public.taken(p_order, p.id), 99999) from public.order_items i where i.order_id = p_order and i.product_id = p.id and p.stock is not null; -- least() ignora los nulos: sin esto, "a confirmar" pasaría a 99999
+    insert into public.stock_movements (product_id, order_id, delta, reason) select i.product_id, p_order, case when p.stock is null then 0 else public.taken(p_order, p.id) end, 'venta anulada'
         from public.order_items i join public.products p on p.id = i.product_id where i.order_id = p_order;
   end if;
   update public.orders set status = p_status, confirmed_at = case when p_status = 'confirmado' then now() end, confirmed_by = case when p_status = 'confirmado' then auth.uid() end where id = p_order;

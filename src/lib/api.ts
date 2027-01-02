@@ -73,10 +73,11 @@ function demoApi(): Api {
       const o = db.orders.find(x => x.id === id); if (!o) throw new Error('PEDIDO_INEXISTENTE'); if (o.status === s) return; if (o.status !== from) throw new Error('PEDIDO_CAMBIO')
       const find = (i: { slug?: string }) => db.products.find(p => p.slug === i.slug)
       if (s === 'confirmado') {
-        const bad = o.items.filter(i => { const p = find(i); return !p || p.stock == null || p.stock < i.qty })
-        if (bad.length) throw new Error('SIN_STOCK: ' + bad.map(i => { const p = find(i); return `${i.title} (${!p ? 'eliminado del catálogo' : p.stock == null ? 'stock sin cargar' : `stock ${p.stock}, pedido ${i.qty}`})` }).join(', '))
-        o.items.forEach(i => { find(i)!.stock! -= i.qty })
-      } else if (o.status === 'confirmado') o.items.forEach(i => { const p = find(i); if (p?.stock != null) p.stock = Math.min(p.stock + i.qty, 99999) })
+        const bad = o.items.filter(i => { const p = find(i); return !p || p.stock != null && p.stock < i.qty })
+        if (bad.length) throw new Error('SIN_STOCK: ' + bad.map(i => { const p = find(i); return `${i.title} (${!p ? 'eliminado del catálogo' : `stock ${p.stock}, pedido ${i.qty}`})` }).join(', '))
+        // Sin stock cargado no se lleva la cuenta: se anota cuánto se descontó para devolver solo eso.
+        o.items.forEach(i => { const p = find(i)!; i.taken = p.stock == null ? 0 : i.qty; if (p.stock != null) p.stock -= i.qty })
+      } else if (o.status === 'confirmado') o.items.forEach(i => { const p = find(i); if (p?.stock != null) p.stock = Math.min(p.stock + (i.taken ?? i.qty), 99999) })
       o.events = [...o.events ?? [], { from: o.status, to: s, at: new Date().toISOString() }]; o.status = s; o.confirmed_at = s === 'confirmado' ? new Date().toISOString() : null; commit()
     },
     async discard() { }, async uploadExact(b) { await webImage(b); return { url: await dataUrl(b), fresh: false } }, async upload(f, min) { return dataUrl(await shrink(f, 700, min)) }

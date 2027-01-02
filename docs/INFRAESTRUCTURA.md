@@ -100,7 +100,7 @@ Tiene que terminar en `Todo en orden desde afuera`. Revisa rutas, 404, encabezad
 - [ ] Usar solo datos inventados y un número ficticio: `5491100000000`.
 - [ ] Un pedido con cada modalidad queda en el panel y muestra el mensaje. **En la etapa de prueba WhatsApp nunca se abre.** El envío real se prueba recién en producción, con el dueño.
 - [ ] Pedidos de 2, 3 y 6 unidades: el total del mensaje es igual al del panel, con centavos.
-- [ ] Con stock "a confirmar" no se puede confirmar la venta. Con stock, descuenta una vez y anular lo devuelve.
+- [ ] Sin stock cargado se confirma la venta y no se lleva la cuenta. Con stock, descuenta una vez y anular devuelve solo lo descontado.
 - [ ] Comprobar en Productos: 57 con precio y 16 sin precio, con stock 0.
 - [ ] Fotos: subir una propia, reemplazarla y deshacer. Un archivo que no es imagen se rechaza.
 - [ ] Freno de abuso: 9 pedidos seguidos desde la misma conexión; el noveno se rechaza. Depende de que llegue `cf-connecting-ip`.

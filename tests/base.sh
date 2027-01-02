@@ -28,7 +28,7 @@ $Q -c "update products set stock=10 where slug='lattafa-khamrah'"; Z=$(pedir 2);
 # anular una venta cuando el stock cambió en el medio: se suma a lo que hay, y si está a confirmar no se inventa nada
 $Q -c "update products set stock=5 where slug='lattafa-khamrah'"; V=$(pedir 2); estado $V pendiente confirmado; $Q -At -c "$A select save_products('[{\"slug\":\"lattafa-khamrah\",\"was\":{\"stock\":3},\"set\":{\"stock\":20}}]')" >/dev/null; estado $V confirmado pendiente; eq "$(stock)" 22 "la anulación suma sobre el stock actual"
 estado $V pendiente confirmado; $Q -c "update products set stock=null where slug='lattafa-khamrah'"; estado $V confirmado cancelado; eq "$(stock)|$($Q -At -c "select delta from stock_movements where order_id=(select id from orders where number=$V) order by id desc limit 1")" "|0" "con stock a confirmar la anulación queda anotada y no inventa unidades"
-estado $V cancelado confirmado || true; eq "$($Q -At -c "select status from orders where number=$V")" cancelado "sin stock cargado no se confirma"
+estado $V cancelado confirmado; eq "$($Q -At -c "select status from orders where number=$V")|$(stock)" "confirmado|" "sin stock cargado se confirma y no inventa unidades"
 # la tienda y la base calculan el mismo precio para todo el catálogo
 node --input-type=module -e "import { toCent, unitPrice } from './src/lib/pricing.ts'; import { readFileSync } from 'node:fs'; for (const p of JSON.parse(readFileSync('tests/datos/catalogo.json', 'utf8')).filter(p => p.price_retail)) for (const o of [null, toCent(p.price_retail * .9)]) for (const t of [1, 2, 3]) console.log([p.slug, o ?? '', t, unitPrice({ ...p, offer_price: o }, t)].join('|'))" | sort > "$D/web.txt"
 $Q -At -v j="$(cat tests/datos/catalogo.json)" > "$D/base.txt" <<'SQL'

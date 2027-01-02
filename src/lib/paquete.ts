@@ -147,7 +147,7 @@ export function compare(o: Opened, { data }: Current, replace: boolean, stock: b
       const fill = none(a); if (!fill && (!replace || k === 'stock' && !stock)) continue
       set[k] = v
     }
-    // Lo que estaba sin publicar no se publica solo si le falta el precio o el stock.
+    // Lo que estaba sin publicar no se publica solo si le falta el precio.
     let p = { ...old, ...set } as Product; const hidden = !!set.active && gaps(p).length > 0; if (hidden) { delete set.active; p = { ...p, active: false } } for (const k of FIELDS) if (k in set && !eq(now[k] ?? (FLAG.has(k) ? false : null), set[k])) fields.push({ k, a: now[k], b: set[k], fill: none(now[k]) })
     if (!fields.length) { same++; continue }
     items.push({ p, isNew: false, fields, bad: productError(imgs(p), slugs) ?? '', hidden })

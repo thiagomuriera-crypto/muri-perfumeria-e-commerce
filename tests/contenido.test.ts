@@ -26,4 +26,4 @@ test('ningún teléfono real queda en el repositorio', () => {
   for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/54[\s-]?9[\s-]?\d{2,4}[\s-]?\d{3,4}[\s-]?\d{4}/g)) if (!/0{6,8}$|12345678$/.test(m[0].replace(/\D/g, ''))) hits.push(f)
   assert.deepEqual(hits, [])
 })
-test('el transportista exige confirmar que acepta perfumes con alcohol', () => { const s = { ...CONTENT.settings, carrier: 'Transporte de prueba' }; assert.match(contentError('settings', s), /acepta perfumes con alcohol/); assert.equal(contentError('settings', { ...s, carrier_ok: true }), ''); assert.doesNotMatch(JSON.stringify(CONTENT), /Correo Argentino/i) })
+test('el transportista exige confirmar que acepta perfumes con alcohol', () => { const s = { ...CONTENT.settings, carrier: 'Transporte de prueba' }; assert.match(contentError('settings', s), /acepta perfumes con alcohol/); assert.equal(contentError('settings', { ...s, carrier_ok: true }), ''); assert.doesNotMatch(JSON.stringify(CONTENT), /disponibilidad|stock|devoluci/i) })

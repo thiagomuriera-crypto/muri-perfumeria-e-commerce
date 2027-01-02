@@ -41,9 +41,8 @@ No figuran en la última lista porque el proveedor no los tiene. Dicen "Sin stoc
 
 ## Requisitos comerciales
 **Hacen falta para vender**
-- [ ] Stock real cargado. Sin stock se puede pedir, pero el panel no deja confirmar la venta.
 - [ ] WhatsApp del negocio cargado en el panel de producción.
-- [ ] Transportista que confirme por escrito que acepta perfumes con alcohol. Mientras no haya, no se nombra ninguno.
+- [ ] Correo Argentino: el dueño envía al interior por ahí y la tienda lo nombra. Falta que confirme por escrito que acepta perfumes con alcohol.
 - [ ] Medios de pago que se van a ofrecer por WhatsApp.
 - [ ] Quién responde, y en qué horario.
 - [ ] Datos fiscales y del vendedor que correspondan, revisados con quien lleve la contabilidad.
