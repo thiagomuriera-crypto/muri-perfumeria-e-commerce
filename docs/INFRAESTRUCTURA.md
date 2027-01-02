@@ -18,6 +18,22 @@ Producción va a necesitar otro lugar además del de prueba: conviene decidir lo
 
 **Netlify: sin conexión.** Para armar el sitio de prueba no hace falta dar acceso a la cuenta: lo crea Thiago con la parte C. El plan gratis [no cobra y trae 300 créditos por mes](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/); cada publicación usa 15 y, si se acaban, el sitio se pausa.
 
+## Opciones de salida (enero de 2027, a decidir)
+Precios leídos por buscador en los sitios oficiales: confirmar en pantalla antes de contratar.
+
+| | Simple | Completa |
+|---|---|---|
+| Cómo funciona | catálogo fijo; el carrito arma el pedido y abre WhatsApp | base de datos, panel en línea e historial de pedidos |
+| Cambiar precios, textos o fotos | se edita el repositorio y se vuelve a compilar | el dueño, desde el panel |
+| Base de datos | no usa | [Supabase Pro, desde USD 25 por mes](https://supabase.com/pricing), porque no queda cupo gratis |
+| Alojamiento | [Cloudflare Pages](https://pages.cloudflare.com/), gratis y sin tope de tráfico | el mismo |
+| Falta programar | una etapa "sin base" explícita, sin panel y que nunca sea la demostración; encabezados y rutas de Cloudflare | adaptar candado, encabezados y rutas a Cloudflare, o seguir con Netlify |
+
+- **Netlify gratis:** 300 créditos por mes, [20 por GB y 15 por publicación](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/); al agotarse, pausa los sitios de la cuenta. No compartir cuenta con otro negocio.
+- **Fotos:** no están en este repositorio porque es público. Para publicarlas desde acá, primero hay que pasarlo a privado.
+- **Dominio `.com.ar`:** [$8.500 por año en NIC Argentina](https://nic.ar/es/dominios/aranceles), con CUIT o CUIL y clave fiscal. Lo registra el dueño a su nombre.
+- **Correo Argentino:** [no admite líquidos inflamables](https://www.correoargentino.com.ar/que-productos-no-puedo-enviar-por-correo-argentino). Los perfumes no figuran por nombre, pero llevan alcohol. Resolver antes de abrir.
+
 ## Qué tiene que autorizar Thiago
 | # | Decisión | Para qué | Hace falta para |
 |---|---|---|---|
