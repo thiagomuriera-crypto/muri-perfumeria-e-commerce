@@ -13,5 +13,5 @@ const Admin = lazy(() => import('./admin/admin.tsx'))
 const Router = IS_PREVIEW ? MemoryRouter : BrowserRouter
 createRoot(document.getElementById('root')!).render(<StrictMode><Router><StoreProvider><Suspense fallback={<div className="boot"><i className="spin" /></div>}><Routes>
   <Route path="/admin" element={<Admin />} />
-  <Route element={<Layout />}><Route path="/" element={<Home />} /><Route path="/catalogo" element={<Catalog />} /><Route path="/producto/:slug" element={<ProductPage />} /><Route path="*" element={<NotFound />} /></Route>
+  <Route element={<Layout />}><Route path="/" element={<Home />} /><Route path="/catalogo/:cat?" element={<Catalog />} /><Route path="/producto/:slug" element={<ProductPage />} /><Route path="*" element={<NotFound />} /></Route>
 </Routes></Suspense></StoreProvider></Router></StrictMode>)

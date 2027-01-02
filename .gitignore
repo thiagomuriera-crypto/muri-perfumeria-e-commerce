@@ -1,8 +1,12 @@
 node_modules
 dist
 dist-preview
+dist-escenas
 .env
 .env.*
 !.env.example
 *.xlsx
 *.zip
+
+# Copias del panel: llevan stock y precios sin publicar
+muri-copia-*.zip

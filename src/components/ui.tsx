@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import logo from '../logo-paths.json'
-import { IS_DEMO } from '../lib/api.ts'
-import { TIERS, nextStep, tierFor, unitPrice } from '../lib/pricing.ts'
+import { IS_DEMO, IS_TEST } from '../lib/api.ts'
+import { nextStep, tierFor, tiers, unitPrice } from '../lib/pricing.ts'
 import { useStore } from '../lib/store.tsx'
+import { realPhoto } from '../lib/products.ts'
 import type { Product } from '../lib/types.ts'
 import { waOk } from '../lib/content.ts'
-import { asset, availability, buyable, money, title, waLink } from '../lib/util.ts'
+import { asset, availability, buyable, linkMask, money, phoneMask, phoneText, title, waLink } from '../lib/util.ts'
 
 export function Logo({ full }: { full?: boolean }) {
   return <svg className="logo" viewBox={full ? '200 220 860 835' : '205 225 845 505'} role="img" aria-label="MURI Perfumería"><path fill="currentColor" fillRule="evenodd" d={logo.top + logo.word + (full ? logo.line + logo.tag : '')} />{full && <path className="logo-gold" d={logo.gold} />}</svg>
@@ -19,52 +20,61 @@ const I: Record<string, string> = {
 export const Icon = ({ n }: { n: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={I[n]} /></svg>
 export const WaIcon = () => <svg className="icon wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.1-1.3A10 10 0 1 0 12 2m0 1.8a8.2 8.2 0 1 1-4.3 15.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8M8.6 7.4c-.2 0-.5 0-.7.3-.3.3-1 1-1 2.3s1 2.7 1.1 2.8c.1.2 1.9 3 4.7 4.1 2.3.9 2.8.7 3.3.7s1.6-.7 1.9-1.3c.2-.6.2-1.2.1-1.3l-.5-.3-1.7-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.4-2.9c-.2-.3 0-.4.1-.5l.7-.9v-.5l-.8-1.9c-.2-.5-.4-.5-.6-.5z" /></svg>
 
-/** Número que se anima al cambiar. */
+/** Importe con los centavos más chicos, para que entre en lugares angostos sin esconderlos. */
+export const Price = ({ v }: { v: number }) => { const [a, c] = money(v).split(','); return <>{a}{c && <span className="ct">,{c}</span>}</> }
+/** Número que se anima al cambiar: en el camino va en pesos enteros y termina en el importe exacto. */
 export function Money({ v }: { v: number }) {
   const [n, set] = useState(v), last = useRef(v)
   useEffect(() => {
     const a = last.current; last.current = v; if (a === v) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return set(v)
-    let id = 0; const t0 = performance.now(), f = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 420)); set(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(f) }
+    let id = 0; const t0 = performance.now(), f = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 420)); set(k < 1 ? Math.round(a + (v - a) * (1 - (1 - k) ** 3)) : v); if (k < 1) id = requestAnimationFrame(f) }
     id = requestAnimationFrame(f); return () => { cancelAnimationFrame(id); set(v) }
   }, [v])
-  return <span className="num">{money(n)}</span>
+  return <span className="num"><Price v={n} /></span>
 }
-export const Pending = ({ children, className = '' }: { children: ReactNode; className?: string }) => IS_DEMO ? <div className={'pending ' + className}><Star /><span>{children}</span></div> : null
 export function WaButton({ text, children, className = 'btn' }: { text: string; children: ReactNode; className?: string }) {
   const wa = useWa()
   return wa.on ? <a className={className} {...wa.to(text)}><WaIcon />{children}</a> : null
 }
-/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración se abre sin destinatario y se avisa. */
+/** Sin un número válido, la tienda real no ofrece WhatsApp. En la demostración y en el sitio de prueba nunca se abre: se muestran el destino y el mensaje. */
 export function useWa() {
-  const { content, toast } = useStore(), ok = waOk(content.settings.whatsapp)
-  return { ok, on: ok || IS_DEMO, to: (text: string) => ({ href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer', onClick: ok ? undefined : () => toast('Demostración: WhatsApp se abre sin destinatario.') }) }
+  const { content, setDraft } = useStore(), ok = waOk(content.settings.whatsapp)
+  return { ok, on: ok || IS_DEMO, to: (text: string): React.AnchorHTMLAttributes<HTMLAnchorElement> => IS_TEST ? { href: '#whatsapp', role: 'button', onClick: e => { e.preventDefault(); setDraft(text) } } : { href: waLink(content.settings.whatsapp, text), target: '_blank', rel: 'noopener noreferrer' } }
 }
-const FLASK = 12
-export const flask = (p: Product) => { let h = 11228; for (const c of p.slug) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `img/frasco-${String(((h ^ (h >>> 15)) >>> 0) % FLASK + 1).padStart(2, '0')}.webp` }
-export const photo = (p: Product) => p.images[0] ?? flask(p)
-export const Photo = ({ p, src, eager }: { p: Product; src?: string; eager?: boolean }) => <><img src={asset(src ?? photo(p))} alt={p.images.length ? title(p) : `Imagen ilustrativa, no es el envase de ${title(p)}`} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" />{!p.images.length && <small className="illus">Imagen ilustrativa</small>}</>
+/** Demostración: adónde iría el mensaje. El número va tapado hasta que se pide verlo, así una captura no lo publica. */
+export function Dest({ text }: { text: string }) {
+  const { content } = useStore(), [show, setShow] = useState(false), n = content.settings.whatsapp, url = waLink(n, text)
+  if (!waOk(n)) return <p className="dest">Destino: <b>sin número cargado</b></p>
+  return <dl className="dest"><div><dt>Destino</dt><dd>{show ? phoneText(n) : phoneMask(n)}<button type="button" className="link" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar número'}</button></dd></div><div><dt>Dirección final</dt><dd><code>{show ? url : linkMask(url)}</code></dd></div></dl>
+}
+/** Sin foto autorizada: el arco y la estrella del logo, nunca un envase que se pueda confundir con el real. */
+const NoPhoto = ({ mini }: { mini?: boolean }) => <span className={mini ? 'ph tiny' : 'ph'} aria-hidden={mini}><svg viewBox="0 0 120 64" aria-hidden="true"><path d="M8 54C28 10 84 2 112 54" /><path className="s" d="M60 26Q61.6 43 78 44Q61.6 45 60 62Q58.4 45 42 44Q58.4 43 60 26Z" /></svg>{!mini && <small>Foto pendiente</small>}</span>
+export const Photo = ({ p, n = 0, eager }: { p: Product; n?: number; eager?: boolean }) => realPhoto(p) ? <img className="real" src={asset(p.images[n])} alt={(p.photo_alt?.trim() || title(p)) + (n ? `, foto ${n + 1}` : '')} width={800} height={960} loading={eager ? 'eager' : 'lazy'} decoding="async" /> : <NoPhoto />
+/** Miniatura junto al nombre: decorativa para lectores de pantalla. */
+export const Thumb = ({ p }: { p: Product }) => realPhoto(p) ? <img className="real" src={asset(p.images[0])} alt="" width={88} height={104} loading="lazy" decoding="async" /> : <NoPhoto mini />
 
 export function Qty({ value, onChange, max, label }: { value: number; onChange: (n: number) => void; max?: number | null; label: string }) {
-  return <div className="qty" role="group" aria-label={`Cantidad de ${label}`}><button type="button" onClick={() => onChange(value - 1)} aria-label="Quitar uno"><Icon n="minus" /></button><input inputMode="numeric" aria-label="Cantidad" value={value} onChange={e => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} /><button type="button" onClick={() => onChange(value + 1)} disabled={max != null && value >= max} aria-label="Agregar uno"><Icon n="plus" /></button></div>
+  const [blank, setBlank] = useState(false) // vaciar el campo para escribir otro número no quita el perfume
+  return <div className="qty" role="group" aria-label={`Cantidad de ${label}`}><button type="button" onClick={() => { setBlank(false); onChange(value - 1) }} aria-label="Quitar uno"><Icon n="minus" /></button><input inputMode="numeric" aria-label="Cantidad" value={blank ? '' : value} onBlur={() => setBlank(false)} onChange={e => { const n = Number(e.target.value.replace(/\D/g, '').slice(0, 3)); setBlank(!n); if (n) onChange(n) }} /><button type="button" onClick={() => { setBlank(false); onChange(value + 1) }} disabled={value >= Math.min(max ?? 999, 999)} aria-label="Agregar uno"><Icon n="plus" /></button></div>
 }
-export function Avail({ p }: { p: Product }) { const a = availability(p); return <span className={'avail ' + a.k}>{a.t}</span> }
+export function Avail({ p }: { p: Product }) { return p.stock === 0 ? <span className="avail out">{availability(p)}</span> : null }
 
 /** Consultar por un perfume que no se puede agregar; sin WhatsApp, lleva a la ficha. */
 export const Consult = ({ p }: { p: Product }) => useWa().on ? <WaButton className="btn ghost small" text={`Hola, MURI. Quiero consultar por ${title(p)}.`}>Consultar</WaButton> : <Link className="btn ghost small" to={`/producto/${p.slug}`}>Ver ficha</Link>
 
 export function Card({ p }: { p: Product }) {
-  const { add, qtyOf, setQty, sum } = useStore(), q = qtyOf(p.slug), now = unitPrice(p, sum.tier), w = unitPrice(p, 2), a = unitPrice(p, 3)
+  const { add, qtyOf, setQty, sum, adv } = useStore(), q = qtyOf(p.slug), now = unitPrice(p, sum.tier), w = unitPrice(p, 2), a = !adv || p.price_advanced == null ? null : unitPrice(p, 3)
   const meta = [p.concentration, p.ml && `${p.ml} ml`].filter(Boolean).join(' · ')
-  return <article className="card">
+  return <article className={p.stock === 0 ? 'card gone' : 'card'}>
     <Link to={`/producto/${p.slug}`} className="card-img" tabIndex={-1} aria-hidden="true"><Photo p={p} />{p.offer_price ? <b className="tag">Oferta</b> : p.is_new ? <b className="tag soft">Nuevo</b> : null}</Link>
     <div className="card-body">
       <p className="brand">{p.brand}</p><h3><Link to={`/producto/${p.slug}`}>{p.name}</Link></h3><p className="meta">{meta || '\u00a0'}</p>
-      {now == null ? <p className="price ask">Consultar precio</p> : <>
-        <p className="price"><Money v={now} />{now < p.price_retail! && <s>{money(p.price_retail!)}</s>}</p>
+      {now == null ? <p className="price ask">{availability(p)}</p> : <>
+        <p className="price"><Money v={now} />{now < p.price_retail! && <s><Price v={p.price_retail!} /></s>}</p>
         <p className={now < p.price_retail! ? 'price-note save' : 'price-note'}>{now < p.price_retail! ? <>Ahorrás {money(p.price_retail! - now)}<i> c/u</i></> : 'Precio por unidad'}</p>
-        <dl className="mini"><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd>{money(w!)}</dd></div><div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd>{money(a!)}</dd></div></dl></>}
-      <Avail p={p} />
+        <dl className={a == null ? 'mini one' : 'mini'}><div className={sum.tier === 2 ? 'on' : ''}><dt>Desde 3</dt><dd><Price v={w!} /></dd></div>{a != null && <div className={sum.tier === 3 ? 'on' : ''}><dt>Desde 6</dt><dd><Price v={a} /></dd></div>}</dl></>}
+      {now != null && <Avail p={p} />}
       {!buyable(p) ? <Consult p={p} />
         : q ? <Qty value={q} onChange={n => setQty(p.slug, n)} max={p.stock} label={title(p)} />
         : <button className="btn small" onClick={e => add(p, 1, e.currentTarget)}><Icon n="plus" />Agregar</button>}
@@ -81,13 +91,13 @@ export function Rail({ children, label, className = '' }: { children: ReactNode;
 /** El arco del logo como barra de progreso: la estrella avanza hacia cada beneficio. */
 const ARC = 'M14 92C70 8 226 -6 306 92'
 export function TierArc({ units, note = true }: { units: number; note?: boolean }) {
-  const f = Math.min(units, 6) / 6 * 100, t = tierFor(units)
-  return <div className="arc" role="progressbar" aria-label="Progreso hacia el próximo beneficio" aria-valuemin={0} aria-valuemax={6} aria-valuenow={Math.min(units, 6)} aria-valuetext={nextStep(units)}>
+  const { adv } = useStore(), top = adv ? 6 : 3, f = Math.min(units, top) / top * 100, t = tierFor(units, adv), next = nextStep(units, adv)
+  return <div className="arc" role="progressbar" aria-label="Progreso hacia el próximo beneficio" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(units, top)} aria-valuetext={next}>
     <svg viewBox="0 0 320 112" aria-hidden="true"><path className="arc-bg" d={ARC} pathLength={100} /><path className="arc-fg" d={ARC} pathLength={100} style={{ strokeDasharray: `${f} 200` }} />
-      {[50, 100].map((x, i) => <circle key={x} r="5" className={t >= i + 2 ? 'dot on' : 'dot'} style={{ offsetPath: `path("${ARC}")`, offsetDistance: x + '%' }} />)}
+      {(adv ? [50, 100] : [100]).map((x, i) => <circle key={x} r="5" className={t >= i + 2 ? 'dot on' : 'dot'} style={{ offsetPath: `path("${ARC}")`, offsetDistance: x + '%' }} />)}
       <path className="arc-star" d="M0-15Q1-1 15 0Q1 1 0 15Q-1 1-15 0Q-1-1 0-15Z" style={{ offsetPath: `path("${ARC}")`, offsetDistance: f + '%', offsetRotate: '0deg' }} /></svg>
-    <div className="arc-legend">{TIERS.map(x => <span key={x.tier} className={t === x.tier && units ? 'on' : ''}><b>{x.tier === 1 ? '1 a 2' : x.tier === 2 ? '3 a 5' : '6 o más'}</b>{x.name}</span>)}</div>
-    {note && <div className="arc-note" aria-live="polite">{t === 2 && <strong key={t}><Star />¡Desbloqueaste el precio mayorista!</strong>}<p>{nextStep(units)}</p></div>}</div>
+    <div className="arc-legend">{tiers(adv).map(x => <span key={x.tier} className={t === x.tier && units ? 'on' : ''}><b>{x.range}</b>{x.name}</span>)}</div>
+    {note && <div className="arc-note" aria-live="polite">{t === 2 && <strong key={t}><Star /><span>¡Desbloqueaste el precio mayorista!</span></strong>}<p>{next}</p></div>}</div>
 }
 export function useDialog(open: boolean, close: () => void) {
   const ref = useRef<HTMLDialogElement>(null)
