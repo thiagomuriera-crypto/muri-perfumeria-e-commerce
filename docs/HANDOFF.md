@@ -54,6 +54,7 @@ Se activa al compilar con frascos recortados; sin ellos se ven los banners edita
 - **Entrega:** el paso entero se desplaza junto y el total va después del formulario; nada fijo tapa los campos. La modalidad y sus datos se conservan al volver a los perfumes.
 - **Costo:** el envío nunca está incluido. El carrito y el mensaje lo dicen.
 - **Transportista:** el dueño envía al interior por Correo Argentino y pidió nombrarlo en los textos. El campo del panel sigue exigiendo marcar que aceptó perfumes con alcohol. Correo Argentino informa que no transporta líquidos inflamables: falta su confirmación específica.
+- **Autenticidad:** `src/data/autenticidad.ts` tiene la guía de cada marca, que se ve en la portada ("100% originales") y en cada ficha. Solo se promete QR o etiqueta si lo publica la propia marca (`oficial` y `fuente`): Lattafa, Afnan, French Avenue, Al Haramain y Rasasi. Las páginas oficiales se leyeron por buscador, no abiertas. Falta comparar cada guía con una caja real. Una marca sin guía usa la general.
 - **Cambios de stock o precio:** al abrir el carrito, o al volver a la pestaña, se releen. Si algo cambió, se ajusta, se recalcula y se avisa.
 - **Demostración:** arma un mensaje marcado como prueba y **no abre WhatsApp**. Todos los botones muestran el destino tapado (se destapa a pedido), la dirección final y el texto. El destino de la vista previa privada sale de `VITE_DEMO_WHATSAPP`, en un archivo que git ignora.
 - **Número:** 54 9, área y número, 13 dígitos. Sin eso el pedido queda deshabilitado y la base lo rechaza (`SIN_DESTINATARIO`).

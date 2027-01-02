@@ -8,7 +8,7 @@ export const CONTENT: Content = {
     { title: 'Cuantos más perfumes llevás, menos pagás.', text: 'Combiná libremente modelos y marcas. Con 3 perfumes, todo tu pedido pasa a precio mayorista.', image: 'img/hero-2.webp', image_mobile: 'img/hero-2-m.webp', dark: false, extra: 'escala', buttons: [{ label: 'Armá tu pedido', to: '/catalogo' }] },
     { title: 'Recién llegados a MURI.', text: 'Descubrí los nuevos ingresos y sumá una fragancia distinta a tu colección.', image: 'img/hero-3.webp', image_mobile: 'img/hero-3-m.webp', dark: false, extra: 'nuevos', buttons: [{ label: 'Ver nuevos ingresos', to: '/catalogo?ver=nuevos' }] }],
   faqs: [
-    { q: '¿Los perfumes son originales?', a: 'Sí. Vendemos únicamente perfumes originales, árabes y de diseñador.' },
+    { q: '¿Los perfumes son originales?', a: 'Sí, son 100% originales y te llegan sellados, con su código de barras. Varias marcas suman un código QR para verificarlos en su sitio oficial. En la sección "100% originales" te mostramos qué mirar en cada marca.' },
     { q: '¿Cómo accedo al precio mayorista?', a: 'Se aplica solo, según el total de perfumes del pedido: 1 o 2 van a precio minorista; desde 3, todo el pedido va a mayorista, lleves 3 o 30. No hace falta ser revendedor.' },
     { q: '¿Puedo mezclar marcas y modelos?', a: 'Sí. Dos perfumes de una marca y uno de otra suman 3, y los tres pasan a precio mayorista.' },
     { q: '¿Cómo hago el pedido?', a: 'Sumás los perfumes al carrito y tocás "Finalizar pedido por WhatsApp". Se arma un mensaje con el detalle y el total para que nos lo envíes. El pedido queda confirmado cuando te respondemos y coordinamos el pago.' },

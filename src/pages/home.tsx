@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Originals } from '../components/original.tsx'
 import { Avail, Card, Consult, Icon, Logo, Money, Price, Photo, Qty, Rail, Star, Thumb, TierArc, WaButton, useWa } from '../components/ui.tsx'
 import { IS_PREVIEW } from '../lib/api.ts'
 import { zone } from '../lib/content.ts'
@@ -32,7 +33,7 @@ function Hero() {
     {n > 1 && <div className={`hero-nav ${banners[i]?.dark ? 'dark' : ''} ${run ? 'run' : ''}`}><button className="hero-arrow" onClick={() => pick(i - 1)} aria-label="Banner anterior"><Icon n="left" /></button>{banners.map((_, k) => <button key={k} className={k === i ? 'pip on' : 'pip'} onClick={() => pick(k)} aria-label={`Ver banner ${k + 1}`} aria-current={k === i} />)}<button className="hero-arrow" onClick={() => pick(i + 1)} aria-label="Banner siguiente"><Icon n="right" /></button><button onClick={() => setPlay(v => !v)} aria-label={play ? 'Pausar los banners' : 'Reanudar los banners'}><Icon n={play ? 'pause' : 'play'} /></button></div>}
   </section>
 }
-const PERKS = [['seal', 'Perfumes originales', 'Árabes y de diseñador'], ['layers', 'Mayorista desde 3 unidades', 'Combinás modelos y marcas'], ['truck', 'Envíos nacionales', 'A cotizar, o retiro en Zona Sur'], ['years', 'Más de 2 años de trayectoria', 'Atención personal']]
+const PERKS = [['seal', '100% originales', 'Mirá cómo comprobarlo'], ['layers', 'Mayorista desde 3 unidades', 'Combinás modelos y marcas'], ['truck', 'Envíos nacionales', 'A cotizar, o retiro en Zona Sur'], ['years', 'Más de 2 años de trayectoria', 'Atención personal']]
 
 function Simulator({ list }: { list: Product[] }) {
   const { content: { home }, add, setCartOpen, lines, sum, adv } = useStore(), [on, setOn] = useState(() => list.slice(0, 3).map(p => p.slug)), pick = list.filter(p => on.includes(p.slug)), u = pick.length, { tier, retail, total, savings } = totals(pick.map(product => ({ product, qty: 1 })), adv)
@@ -141,7 +142,7 @@ export function Home() {
   const show = scenes(products)
   // Portada animada si hay frascos recortados de perfumes a la venta; si no, los banners editables.
   return <>{show.length ? <Cine list={show} /> : <Hero />}
-    <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{i === 'years' ? <Link to="/#nosotros">{t}</Link> : t}</b><span>{d}</span></li>)}</ul>
+    <ul className="wrap perks">{PERKS.map(([i, t, d]) => <li key={t}><Icon n={i} /><b>{i === 'years' || i === 'seal' ? <Link to={i === 'seal' ? '/#originales' : '/#nosotros'}>{t}</Link> : t}</b><span>{d}</span></li>)}</ul>
     <section className="cats" aria-label="Categorías" style={{ '--n': Math.max(1, cats.length - 1) } as React.CSSProperties}>{cats.map(({ c, n, i }, k) => { const own = home.cat_images?.filter(x => x.slug === c.slug && x.image) ?? [], pic = own.length ? turn(own) : { image: i % 2 ? 'img/cat-disenador.webp' : 'img/cat-arabes.webp', ai: false }; return <Link key={c.slug} to={`/catalogo/${c.slug}`} className={`cat ${i % 2 ? '' : 'dark'} ${k ? '' : 'lead'}`}><img src={asset(pic.image)} alt="" loading="lazy" />{(pic.ai || pic.image.startsWith('img/cat-')) && <small className="cat-illus">Imagen ilustrativa</small>}<span><b>{c.name}</b><em>{plural(n)}</em><i>Ver todos<Icon n="right" /></i></span></Link> })}</section>
     <section className="brands" aria-labelledby="t-marcas"><div className="wrap"><h2 id="t-marcas">Comprá por marca</h2><ul>{brands.map(([b, n]) => <li key={b}><Link to={`/catalogo?marca=${encodeURIComponent(b)}`}>{b}<small> {n}<span className="sr"> {n === 1 ? 'perfume' : 'perfumes'}</span></small></Link></li>)}</ul></div></section>
     {best.length > 0 && <section className="wrap sec" id="mas-elegidos"><div className="head"><h2>Los más elegidos</h2><Link to="/catalogo?ver=vendidos">Ver todos</Link></div>
@@ -151,6 +152,7 @@ export function Home() {
     {sim.length >= 6 && <Simulator list={sim} />}
     <HowTo />
     {fresh.length > 0 && <Fresh list={fresh} />}
+    <Originals brands={brands.map(x => x[0])} />
     <Advice />
     <About />
     <Proof />
